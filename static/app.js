@@ -39,7 +39,8 @@ function switchTab(tab) {
     map: "Carte WebSIG Interactive — PostGIS (EPSG:32628 → WGS84)",
     projects: "Portefeuille des Projets & Activités",
     partners: "Annuaire des Partenaires & Contributions",
-    exports: "Exports (Excel, CSV, PDF) & Administration",
+    exports: "Exports (Excel, CSV, PDF) & Utilisateurs",
+    audit: "Journal d'Audit SIG & Traçabilité Équipe Projet",
   };
   document.getElementById("pageTitle").textContent = titles[tab] || "Green Sédhiou";
 
@@ -50,6 +51,7 @@ function switchTab(tab) {
     loadPartners();
   } else if (tab === "exports" && IS_ADMIN) {
     loadUsers();
+  } else if (tab === "audit" && IS_ADMIN) {
     loadAuditLogs();
   }
 }
@@ -958,6 +960,18 @@ async function loadAuditLogs() {
     MODIFICATION: "bg-amber-100 text-amber-800",
     SUPPRESSION: "bg-red-100 text-red-800",
   };
+  const strip = document.getElementById("auditSummaryStrip");
+  if (strip) {
+    const cntAdd = logs.filter((l) => l.action === "AJOUT").length;
+    const cntMod = logs.filter((l) => l.action === "MODIFICATION").length;
+    const cntDel = logs.filter((l) => l.action === "SUPPRESSION").length;
+    strip.innerHTML = `
+      <div class="bg-slate-50 border rounded-lg p-2.5"><div class="text-slate-500">Total actions</div><div class="text-base font-extrabold text-slate-900">${logs.length}</div></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5"><div class="text-emerald-700">Ajouts</div><div class="text-base font-extrabold text-emerald-900">${cntAdd}</div></div>
+      <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5"><div class="text-amber-700">Modifications</div><div class="text-base font-extrabold text-amber-900">${cntMod}</div></div>
+      <div class="bg-red-50 border border-red-200 rounded-lg p-2.5"><div class="text-red-700">Suppressions</div><div class="text-base font-extrabold text-red-900">${cntDel}</div></div>
+    `;
+  }
   tbody.innerHTML = logs.length
     ? logs
         .map(

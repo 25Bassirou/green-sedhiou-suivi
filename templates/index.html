@@ -50,6 +50,11 @@
       <button onclick="switchTab('exports')" data-tab="exports" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
         <span>📤</span> <span>Exports & Admin</span>
       </button>
+      {% if user.role == 'admin' %}
+      <button onclick="switchTab('audit')" data-tab="audit" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>🕵️</span> <span>Audit SIG</span>
+      </button>
+      {% endif %}
     </nav>
 
     <div class="p-4 border-t border-emerald-800/70 bg-emerald-950/40 text-xs">
@@ -89,6 +94,12 @@
           class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium transition">
           ⬇ Excel
         </button>
+        {% if user.role == 'admin' %}
+        <button onclick="switchTab('audit')"
+          class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+          🕵️ Audit
+        </button>
+        {% endif %}
         <span class="px-2.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide {% if user.role == 'admin' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% elif user.role == 'equipe' %}bg-teal-100 text-teal-900 border border-teal-300{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %}">
           {% if user.role == 'admin' %}🔑 Admin{% elif user.role == 'equipe' %}✏️ Équipe{% else %}👁️ Lecture seule{% endif %}
         </span>
@@ -435,7 +446,12 @@
             <tbody id="usersTableBody" class="divide-y"></tbody>
           </table>
         </div>
+        {% endif %}
+      </section>
 
+      {% if user.role == 'admin' %}
+      <!-- TAB 6: AUDIT SIG (ADMIN ONLY) -->
+      <section id="tab-audit" class="tab-panel space-y-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
           <div class="flex flex-wrap justify-between items-center gap-3">
             <div>
@@ -451,10 +467,11 @@
               </select>
               <input id="auditUserFilter" oninput="loadAuditLogs()" type="text" placeholder="Filtrer utilisateur ou élément..."
                 class="px-2.5 py-1.5 rounded-lg border text-xs w-48" />
-              <button onclick="loadAuditLogs()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">↻ Actualiser</button>
+              <button onclick="loadAuditLogs()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">↻ Actualiser</button>
             </div>
           </div>
-          <div class="overflow-x-auto max-h-96">
+          <div id="auditSummaryStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+          <div class="overflow-x-auto max-h-[520px]">
             <table class="w-full text-xs text-left border-collapse">
               <thead class="bg-emerald-900 text-white uppercase sticky top-0">
                 <tr>
@@ -470,8 +487,8 @@
             </table>
           </div>
         </div>
-        {% endif %}
       </section>
+      {% endif %}
     </main>
   </div>
 
@@ -651,6 +668,6 @@
   <script>
     window.CURRENT_USER = {{ user | tojson }};
   </script>
-  <script src="/static/app.js?v=20261220_7"></script>
+  <script src="/static/app.js?v=20261220_8"></script>
 </body>
 </html>

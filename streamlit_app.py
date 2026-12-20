@@ -792,11 +792,12 @@ tab_titles = [
     "📤 Exports",
 ]
 if is_admin:
-    tab_titles.append("⚙️ Administration")
+    tab_titles.extend(["🕵️ Audit SIG", "⚙️ Administration"])
 
 tabs = st.tabs(tab_titles)
 tab_dash, tab_map, tab_proj, tab_part, tab_exp = tabs[:5]
-tab_admin = tabs[5] if is_admin else None
+tab_audit = tabs[5] if is_admin else None
+tab_admin = tabs[6] if is_admin else None
 
 # ---------------------------------------------------------------------------
 # TAB 1: DASHBOARD
@@ -1446,26 +1447,34 @@ with tab_exp:
     )
 
 # ---------------------------------------------------------------------------
-# TAB 6: ADMINISTRATION (ADMIN ONLY)
+# TAB 6: AUDIT SIG (ADMIN ONLY)
 # ---------------------------------------------------------------------------
-if is_admin and tab_admin is not None:
-    with tab_admin:
+if is_admin and tab_audit is not None:
+    with tab_audit:
         st.markdown(
             """
             <div class="gs-card">
-              <h3 style="margin:0 0 4px 0;color:#064e3b;">⚙️ Espace Administration SIG (Réservé à l'Admin)</h3>
-              <p style="margin:0;font-size:13px;color:#475569;">Observez toutes les actions de l'équipe projet (ajouts, modifications), gérez les accès et effectuez les suppressions autorisées.</p>
+              <h3 style="margin:0 0 4px 0;color:#064e3b;">🕵️ Journal d'audit SIG &amp; Équipe projet</h3>
+              <p style="margin:0;font-size:13px;color:#475569;">Suivez toutes les actions de l'équipe (ajouts, modifications) et les suppressions réservées à l'Admin SIG.</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
-
-        st.subheader("🕵️ Journal d'audit des actions (Équipe projet & Admin)")
-        af1, af2 = st.columns([1, 2])
-        audit_act_f = af1.selectbox("Filtrer par action :", ["Toutes", "AJOUT", "MODIFICATION", "SUPPRESSION"])
-        audit_txt_f = af2.text_input("Filtrer par utilisateur ou élément...")
         audit_rows = run_query("SELECT created_at, username, full_name, user_role, action, entity_type, entity_label, details FROM audit_logs ORDER BY id DESC LIMIT 200")
         df_aud = pd.DataFrame(audit_rows)
+
+        ac1, ac2, ac3, ac4 = st.columns(4)
+        ac1.metric("Total actions", len(df_aud))
+        ac2.metric("Ajouts", int((df_aud["action"] == "AJOUT").sum()) if not df_aud.empty else 0)
+        ac3.metric("Modifications", int((df_aud["action"] == "MODIFICATION").sum()) if not df_aud.empty else 0)
+        ac4.metric("Suppressions", int((df_aud["action"] == "SUPPRESSION").sum()) if not df_aud.empty else 0)
+
+        af1, af2, af3 = st.columns([1, 2, 0.8])
+        audit_act_f = af1.selectbox("Filtrer par action :", ["Toutes", "AJOUT", "MODIFICATION", "SUPPRESSION"])
+        audit_txt_f = af2.text_input("Filtrer par utilisateur ou élément...")
+        if af3.button("↻ Actualiser", use_container_width=True):
+            st.rerun()
+
         if not df_aud.empty:
             if audit_act_f != "Toutes":
                 df_aud = df_aud[df_aud["action"] == audit_act_f]
@@ -1481,7 +1490,20 @@ if is_admin and tab_admin is not None:
         else:
             st.info("Aucune action enregistrée pour le moment.")
 
-        st.divider()
+# ---------------------------------------------------------------------------
+# TAB 7: ADMINISTRATION (ADMIN ONLY)
+# ---------------------------------------------------------------------------
+if is_admin and tab_admin is not None:
+    with tab_admin:
+        st.markdown(
+            """
+            <div class="gs-card">
+              <h3 style="margin:0 0 4px 0;color:#064e3b;">⚙️ Espace Administration SIG (Réservé à l'Admin)</h3>
+              <p style="margin:0;font-size:13px;color:#475569;">Gérez les comptes utilisateurs, les rôles et effectuez les suppressions autorisées.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         users_list = run_query("SELECT id, username, full_name, role, organization, is_active FROM users ORDER BY id ASC")
         st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
         st.dataframe(pd.DataFrame(users_list), use_container_width=True, hide_index=True)
