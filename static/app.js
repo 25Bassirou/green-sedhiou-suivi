@@ -383,7 +383,7 @@ function buildPointPopupHtml(p, layerType = "zones_2026") {
   const headerGrad = is25
     ? "background:linear-gradient(135deg,#92400e,#d97706);"
     : "background:linear-gradient(135deg,#064e3b,#047857);";
-  const badgeText = is25 ? "Green Sédhiou • Point 2025" : "Green Sédhiou • Site 2026";
+  const badgeText = is25 ? "Green Sédhiou • Zone d'intervention 2025" : "Green Sédhiou • Zone d'intervention 2026";
   const projs = (p.projets_associes || "Aucun projet associé")
     .split(" | ")
     .map((pr) => `<span style="display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:6px;padding:2px 6px;font-size:10.5px;margin:2px 2px 0 0;">${pr}</span>`)

@@ -1042,7 +1042,7 @@ def build_site_popup_html(p: dict, layer_type: str = "zones_2026") -> str:
         else f"{p.get('cacrv', '—')} • Dépt : {p.get('departement', '—')} ({p.get('region', '')})"
     )
     grad = "linear-gradient(135deg,#92400e,#d97706)" if is25 else "linear-gradient(135deg,#064e3b,#047857)"
-    badge = "Green Sédhiou • Point 2025" if is25 else "Green Sédhiou • Site 2026"
+    badge = "Green Sédhiou • Zone d'intervention 2025" if is25 else "Green Sédhiou • Zone d'intervention 2026"
     projs = "".join(
         f'<span style="display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:6px;padding:2px 6px;font-size:10.5px;margin:2px 3px 0 0;">{pr}</span>'
         for pr in (p.get("projets_associes") or "Aucun projet associé").split(" | ")
@@ -1095,8 +1095,8 @@ if active_section == "map":
             "Source densité :",
             ["Globale (2025 + 2026)", "2026 uniquement", "2025 uniquement"],
         )
-        show_z26 = st.checkbox(f"🟢 Sites d'intervention 2026 ({len(z26_feats)})", value=True)
-        show_z25 = st.checkbox(f"🟠 Points d'intervention 2025 ({len(z25_feats)})", value=True)
+        show_z26 = st.checkbox(f"🟢 Zones d'intervention 2026 ({len(z26_feats)})", value=True)
+        show_z25 = st.checkbox(f"🟠 Zones d'intervention 2025 ({len(z25_feats)})", value=True)
         show_reg = st.checkbox("Limites régionales (optionnel)", value=False)
         show_dept = st.checkbox("Limites départementales (optionnel)", value=False)
         show_routes = st.checkbox("🛣️ Réseau routier Casamance", value=False)
@@ -1261,7 +1261,7 @@ if active_section == "map":
     st.subheader("📋 Table attributaire des points SIG (Localités ↔ Projets & Activités)")
     attr_choice = st.selectbox(
         "Couche à inspecter :",
-        [f"Sites 2026 ({len(z26_feats)} points)", f"Points 2025 ({len(z25_feats)} points)"],
+        [f"Zones d'intervention 2026 ({len(z26_feats)} points)", f"Zones d'intervention 2025 ({len(z25_feats)} points)"],
     )
     is_25_attr = "2025" in attr_choice
     active_feats = z25_feats if is_25_attr else z26_feats
