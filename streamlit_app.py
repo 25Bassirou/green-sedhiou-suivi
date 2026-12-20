@@ -9,6 +9,7 @@ if _APP_DIR not in sys.path:
     sys.path.insert(0, _APP_DIR)
 
 import folium
+from folium.plugins import HeatMap
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -20,7 +21,7 @@ from streamlit_folium import st_folium
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import BASE_DIR, Config
-from geo_utils import load_geojson_wgs84
+from geo_utils import compute_heatmap_points, load_geojson_wgs84
 from seed_projects import ANNUAL_SUMMARIES, PROJECTS_SEED, USERS_SEED
 
 st.set_page_config(
@@ -803,6 +804,11 @@ with tab_map:
             """,
             unsafe_allow_html=True,
         )
+        show_heat = st.checkbox("🔥 Carte de chaleur (densité)", value=True)
+        heat_scope_label = st.selectbox(
+            "Source densité :",
+            ["Globale (2025 + 2026)", "2026 uniquement", "2025 uniquement"],
+        )
         show_z26 = st.checkbox("🟢 Sites intervention 2026 (17)", value=True)
         show_z25 = st.checkbox("🟠 Zones intervention 2025 (21)", value=True)
         show_bouno = st.checkbox("🟦 Polygone Zone Bouno", value=True)
@@ -896,6 +902,28 @@ with tab_map:
                     fill_color="#059669",
                     fill_opacity=0.95,
                     popup=f"<b>Site 2026 : {p.get('localite')}</b><br>Commune : {p.get('cacrv')}<br>Dépt : {p.get('departement')}",
+                ).add_to(m)
+
+        if show_heat:
+            scope_map = {
+                "Globale (2025 + 2026)": "all",
+                "2026 uniquement": "2026",
+                "2025 uniquement": "2025",
+            }
+            hdata = compute_heatmap_points(
+                get_sig_geojson("zones_2025")["features"],
+                get_sig_geojson("zones_2026")["features"],
+                proj_rows,
+                scope=scope_map[heat_scope_label],
+            )
+            if hdata["points"]:
+                HeatMap(
+                    hdata["points"],
+                    name="Carte de chaleur (densité)",
+                    radius=28,
+                    blur=20,
+                    max_zoom=12,
+                    gradient={"0.2": "#10b981", "0.5": "#facc15", "0.8": "#f97316", "1.0": "#dc2626"},
                 ).add_to(m)
 
         folium.LayerControl().add_to(m)

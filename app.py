@@ -14,6 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import Config
 from db import db_cursor, get_connection, init_schema
 from exports import build_excel_workbook, build_projects_csv
+from geo_utils import compute_heatmap_points
 from import_vectors import import_all_vectors
 from seed_projects import seed_all
 
@@ -598,6 +599,24 @@ def api_sig_summary():
         )
         summary = serialize_row(cur.fetchone())
     return jsonify(summary)
+
+
+@app.route("/api/sig/heatmap", methods=["GET"])
+@login_required
+def api_sig_heatmap():
+    scope = request.args.get("scope", "all")
+    if scope not in ("all", "2025", "2026"):
+        scope = "all"
+    z25 = _fetch_geojson(
+        "SELECT reg, dept, ccrca, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2025;"
+    )["features"]
+    z26 = _fetch_geojson(
+        "SELECT region, departement, cacrv, localite, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2026;"
+    )["features"]
+    with db_cursor(dict_cursor=True) as cur:
+        cur.execute("SELECT zones_text, region_scope FROM projects;")
+        projs = cur.fetchall()
+    return jsonify(compute_heatmap_points(z25, z26, projs, scope=scope))
 
 
 def _fetch_geojson(query: str, params=()):

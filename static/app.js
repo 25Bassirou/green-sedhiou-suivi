@@ -6,6 +6,8 @@ let budgetChart = null;
 let mangroveChart = null;
 let mapInstance = null;
 const sigLayers = {};
+let heatLayer = null;
+let heatEnabled = true;
 let allPartnersCache = [];
 
 const fmtNum = (n) => {
@@ -228,7 +230,41 @@ async function initMap() {
     loadSigLayer("zone_bouno", true),
     loadSigLayer("zones_2025", true),
     loadSigLayer("zones_2026", true),
+    reloadHeatmap(),
   ]);
+}
+
+async function reloadHeatmap() {
+  if (!mapInstance) return;
+  const scope = document.getElementById("heatmapScope") ? document.getElementById("heatmapScope").value : "all";
+  const res = await fetch(`/api/sig/heatmap?scope=${encodeURIComponent(scope)}`);
+  const data = await res.json();
+  if (heatLayer) {
+    mapInstance.removeLayer(heatLayer);
+    heatLayer = null;
+  }
+  if (data.points && data.points.length && typeof L.heatLayer === "function") {
+    heatLayer = L.heatLayer(data.points, {
+      radius: 28,
+      blur: 20,
+      maxZoom: 12,
+      max: data.max_intensity || 5,
+      gradient: { 0.2: "#10b981", 0.5: "#facc15", 0.8: "#f97316", 1.0: "#dc2626" },
+    });
+    if (heatEnabled) heatLayer.addTo(mapInstance);
+  }
+  if (data.top_hotspots && data.top_hotspots.length) {
+    document.getElementById("sigClickInfo").innerHTML =
+      `<div class="font-bold text-slate-700 mb-1">🔥 Pôles d'intervention (${data.count} points) :</div>` +
+      data.top_hotspots.map((h) => `<div>• <b>${h.name}</b> (indice ${h.weight})</div>`).join("");
+  }
+}
+
+function toggleHeatmap(visible) {
+  heatEnabled = visible;
+  if (!mapInstance || !heatLayer) return;
+  if (visible) heatLayer.addTo(mapInstance);
+  else mapInstance.removeLayer(heatLayer);
 }
 
 async function loadSigLayer(name, addToMap = true) {

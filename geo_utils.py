@@ -79,3 +79,59 @@ def load_geojson_wgs84(filename: str) -> dict:
             }
         )
     return {"type": "FeatureCollection", "features": out_features}
+
+
+def compute_heatmap_points(z25_features: list, z26_features: list, projects: list, scope: str = "all") -> dict:
+    """Build weighted [lat, lon, intensity] heatmap points from intervention zones and project presence."""
+    proj_texts = [
+        f"{p.get('zones_text') or ''} {p.get('region_scope') or ''}".lower()
+        for p in (projects or [])
+    ]
+
+    def _weight_for(names):
+        tokens = [str(n).strip().lower() for n in names if n and str(n).strip()]
+        hits = 0
+        for txt in proj_texts:
+            if any(tok in txt for tok in tokens):
+                hits += 1
+        return float(1 + hits)
+
+    points = []
+    hotspots = {}
+
+    if scope in ("all", "2026"):
+        for feat in z26_features:
+            coords = (feat.get("geometry") or {}).get("coordinates")
+            if not coords or len(coords) < 2:
+                continue
+            lon, lat = coords[0], coords[1]
+            p = feat.get("properties") or {}
+            loc = p.get("localite") or p.get("LOCALITE") or ""
+            cacrv = p.get("cacrv") or p.get("CACRV") or ""
+            w = _weight_for([loc, cacrv])
+            points.append([lat, lon, w])
+            label = loc or cacrv or "Site 2026"
+            hotspots[label] = max(hotspots.get(label, 0.0), w)
+
+    if scope in ("all", "2025"):
+        for feat in z25_features:
+            coords = (feat.get("geometry") or {}).get("coordinates")
+            if not coords or len(coords) < 2:
+                continue
+            lon, lat = coords[0], coords[1]
+            p = feat.get("properties") or {}
+            ccrca = p.get("ccrca") or p.get("CCRCA") or ""
+            dept = p.get("dept") or p.get("DEPT") or ""
+            w = _weight_for([ccrca, dept if ccrca == dept else ""])
+            points.append([lat, lon, w])
+            label = ccrca or dept or "Zone 2025"
+            hotspots[label] = max(hotspots.get(label, 0.0), w)
+
+    max_intensity = max((pt[2] for pt in points), default=1.0)
+    top_spots = sorted(hotspots.items(), key=lambda x: x[1], reverse=True)[:5]
+    return {
+        "points": points,
+        "count": len(points),
+        "max_intensity": max_intensity,
+        "top_hotspots": [{"name": k, "weight": v} for k, v in top_spots],
+    }

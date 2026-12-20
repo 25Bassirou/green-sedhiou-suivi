@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
     .nav-btn.active { background-color: rgba(16, 185, 129, 0.24); color: #ffffff; border-left: 3px solid #34d399; font-weight: 600; }
@@ -163,6 +164,23 @@
               <h3 class="text-sm font-bold text-slate-800 mb-2">Couches vectorielles PostGIS</h3>
               <p class="text-[11px] text-slate-500 mb-3">Reprojetées dynamiquement depuis EPSG:32628 vers WGS84 via PostgreSQL/PostGIS.</p>
               <div class="space-y-2 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer font-semibold text-rose-700 bg-rose-50 px-2 py-1.5 rounded-lg border border-rose-200">
+                  <input type="checkbox" checked onchange="toggleHeatmap(this.checked)" class="accent-rose-600" />
+                  <span>🔥 Carte de chaleur (densité)</span>
+                </label>
+                <div class="pl-1 pb-1">
+                  <select id="heatmapScope" onchange="reloadHeatmap()" class="w-full px-2 py-1 rounded border border-slate-300 text-[11px] bg-white">
+                    <option value="all">Densité globale (2025 + 2026)</option>
+                    <option value="2026">Zones 2026 uniquement</option>
+                    <option value="2025">Zones 2025 uniquement</option>
+                  </select>
+                  <div class="mt-1.5">
+                    <div class="h-2 rounded-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-red-600"></div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                      <span>Faible</span><span>Moyenne</span><span>Forte concentration</span>
+                    </div>
+                  </div>
+                </div>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked onchange="toggleSigLayer('zones_2026', this.checked)" class="accent-emerald-700" />
                   <span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
