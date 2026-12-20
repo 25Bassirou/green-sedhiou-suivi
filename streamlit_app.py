@@ -1021,7 +1021,7 @@ with tab_map:
 
     with col_map:
         centers = {
-            "Région de Sédhiou": ([12.71, -15.55], 9),
+            "Région de Sédhiou": ([12.82, -15.55], 8),
             "Commune de Diendé": ([12.75, -15.55], 12),
             "Goudomp / Djibanar": ([12.56, -15.84], 11),
             "Sénégal complet": ([14.4, -14.5], 7),
@@ -1067,12 +1067,12 @@ with tab_map:
                 p = feat["properties"]
                 folium.CircleMarker(
                     location=[lat, lon],
-                    radius=6,
+                    radius=9.5,
                     color="#78350f",
-                    weight=1.5,
+                    weight=2,
                     fill=True,
                     fill_color="#f59e0b",
-                    fill_opacity=0.88,
+                    fill_opacity=0.85,
                     tooltip=f"🟠 2025 : {p.get('ccrca')} ({p.get('nb_activites', 0)} act.)",
                     popup=folium.Popup(build_site_popup_html(p, "zones_2025"), max_width=360),
                 ).add_to(m)
@@ -1083,12 +1083,12 @@ with tab_map:
                 p = feat["properties"]
                 folium.CircleMarker(
                     location=[lat, lon],
-                    radius=7.5,
+                    radius=6,
                     color="#ffffff",
                     weight=2,
                     fill=True,
                     fill_color="#059669",
-                    fill_opacity=0.95,
+                    fill_opacity=0.96,
                     tooltip=f"📍 {p.get('localite')} ({p.get('nb_activites', 0)} act.)",
                     popup=folium.Popup(build_site_popup_html(p, "zones_2026"), max_width=360),
                 ).add_to(m)

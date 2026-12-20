@@ -20,6 +20,7 @@ from seed_projects import seed_all
 
 app = Flask(__name__)
 app.config.from_object(Config)
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 _BOOTSTRAPPED = False
 

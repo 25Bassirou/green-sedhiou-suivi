@@ -206,7 +206,7 @@ function renderCharts(byYear) {
 // ---------------------------------------------------------------------------
 async function initMap() {
   if (mapInstance) return;
-  mapInstance = L.map("sigMap").setView([12.71, -15.55], 9);
+  mapInstance = L.map("sigMap").setView([12.82, -15.55], 8);
 
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
@@ -231,10 +231,11 @@ async function initMap() {
 
   const [sum] = await Promise.all([
     fetch("/api/sig/summary").then((r) => r.json()),
-    loadSigLayer("zones_2026", true),
     loadSigLayer("zones_2025", true),
+    loadSigLayer("zones_2026", true),
     reloadHeatmap(),
   ]);
+  if (sigLayers["zones_2026"]) sigLayers["zones_2026"].bringToFront();
   document.getElementById("cntZ26").textContent = sum.zones_2026_count;
   document.getElementById("cntZ25").textContent = sum.zones_2025_count;
   renderSigAttrTable();
@@ -325,7 +326,7 @@ async function loadSigLayer(name, addToMap = true) {
   if (name === "zones_2026") {
     layer = L.geoJSON(geojson, {
       pointToLayer: (_, latlng) =>
-        L.circleMarker(latlng, { radius: 7.5, fillColor: "#059669", color: "#fff", weight: 2, fillOpacity: 0.94 }),
+        L.circleMarker(latlng, { radius: 6, fillColor: "#059669", color: "#fff", weight: 2, fillOpacity: 0.96 }),
       onEachFeature: (f, l) => {
         const html = buildPointPopupHtml(f.properties, "zones_2026");
         l.bindPopup(html, { maxWidth: 350 });
@@ -335,7 +336,7 @@ async function loadSigLayer(name, addToMap = true) {
   } else if (name === "zones_2025") {
     layer = L.geoJSON(geojson, {
       pointToLayer: (_, latlng) =>
-        L.circleMarker(latlng, { radius: 6, fillColor: "#f59e0b", color: "#78350f", weight: 1.5, fillOpacity: 0.88 }),
+        L.circleMarker(latlng, { radius: 9.5, fillColor: "#f59e0b", color: "#78350f", weight: 2, fillOpacity: 0.85 }),
       onEachFeature: (f, l) => {
         const html = buildPointPopupHtml(f.properties, "zones_2025");
         l.bindPopup(html, { maxWidth: 350 });
