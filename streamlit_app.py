@@ -948,23 +948,34 @@ if active_section == "dashboard":
             st.info("ℹ️ Pour la période sélectionnée, les bénéficiaires sont consolidés au bilan annuel ci-contre (sans ventilation par projet dans les rapports).")
 
     with col_b2:
+        df_ba = df_ann.sort_values("year").copy()
+        df_ba["annee"] = df_ba["year"].astype(str)
+        df_ba["benef_val"] = df_ba["beneficiaries_official"].fillna(0).astype(int)
+        df_ba["benef_lbl"] = df_ba["benef_val"].apply(lambda v: f"{v:,}".replace(",", " "))
         fig_ba = px.bar(
-            df_ann,
-            x="year",
-            y="beneficiaries_official",
-            text="beneficiaries_official",
-            title="📊 Bénéficiaires officiels consolidés par année (2022–2026)",
-            labels={"year": "Année", "beneficiaries_official": "Bénéficiaires"},
-            color_discrete_sequence=["#0d9488"],
+            df_ba,
+            x="annee",
+            y="benef_val",
+            text="benef_lbl",
+            color="annee",
+            title="👥 Bénéficiaires de chaque année (2022–2026)",
+            labels={"annee": "Année", "benef_val": "Bénéficiaires"},
+            color_discrete_sequence=["#065f46", "#047857", "#059669", "#0d9488", "#14b8a6"],
         )
-        fig_ba.update_traces(texttemplate="%{text:,}", textposition="outside")
+        max_b = max(int(df_ba["benef_val"].max()), 1) if not df_ba.empty else 1
+        fig_ba.update_traces(textposition="outside", cliponaxis=False, textfont=dict(size=12, color="#064e3b"))
         fig_ba.update_layout(
             height=380,
+            showlegend=False,
             paper_bgcolor="rgba(255,255,255,0.9)",
             plot_bgcolor="rgba(255,255,255,0)",
-            margin=dict(l=20, r=20, t=50, b=20),
+            margin=dict(l=20, r=20, t=55, b=20),
+            xaxis_type="category",
+            yaxis=dict(range=[0, int(max_b * 1.18)]),
         )
         st.plotly_chart(fig_ba, use_container_width=True)
+        total_5y = int(df_ba["benef_val"].sum()) if not df_ba.empty else 0
+        st.caption(f"Total consolidé 2022–2026 : {total_5y:,} bénéficiaires directs.".replace(",", " "))
 
     col_g3, col_g4 = st.columns([2, 1])
     with col_g3:

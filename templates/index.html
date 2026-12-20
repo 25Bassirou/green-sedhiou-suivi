@@ -158,8 +158,9 @@
             </p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-800 mb-2">📊 Bénéficiaires officiels consolidés par année (2022–2026)</h3>
+            <h3 class="text-sm font-bold text-slate-800 mb-2">👥 Bénéficiaires de chaque année (2022–2026)</h3>
             <div class="h-72"><canvas id="chartAnnualBenef"></canvas></div>
+            <p id="annualBenefTotalNote" class="text-[11px] text-slate-500 mt-2"></p>
           </div>
         </div>
 
@@ -668,6 +669,6 @@
   <script>
     window.CURRENT_USER = {{ user | tojson }};
   </script>
-  <script src="/static/app.js?v=20261220_8"></script>
+  <script src="/static/app.js?v=20261220_9"></script>
 </body>
 </html>

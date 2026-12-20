@@ -228,16 +228,44 @@ function renderCharts(byYear, benefByProj, annualRows) {
     },
   });
 
+  const sortedAnnual = [...annualRows].sort((a, b) => a.year - b.year);
+  const total5y = sortedAnnual.reduce((acc, a) => acc + (a.beneficiaries_official || 0), 0);
+  const noteEl = document.getElementById("annualBenefTotalNote");
+  if (noteEl) noteEl.textContent = `Total consolidé 2022–2026 : ${fmtNum(total5y)} bénéficiaires directs.`;
+
+  const barValueLabelPlugin = {
+    id: "barValueLabel",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = "bold 11px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = "#064e3b";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      chart.data.datasets.forEach((ds, di) => {
+        const meta = chart.getDatasetMeta(di);
+        meta.data.forEach((bar, i) => {
+          const val = ds.data[i];
+          if (val !== null && val !== undefined) {
+            ctx.fillText(fmtNum(val), bar.x, bar.y - 4);
+          }
+        });
+      });
+      ctx.restore();
+    },
+  };
+
   if (annualBenefChart) annualBenefChart.destroy();
   annualBenefChart = new Chart(document.getElementById("chartAnnualBenef"), {
     type: "bar",
+    plugins: [barValueLabelPlugin],
     data: {
-      labels: annualRows.map((a) => a.year),
+      labels: sortedAnnual.map((a) => String(a.year)),
       datasets: [
         {
-          label: "Bénéficiaires directs (bilans officiels)",
-          data: annualRows.map((a) => a.beneficiaries_official || 0),
-          backgroundColor: "#0d9488",
+          label: "Bénéficiaires directs par année",
+          data: sortedAnnual.map((a) => a.beneficiaries_official || 0),
+          backgroundColor: ["#065f46", "#047857", "#059669", "#0d9488", "#14b8a6"],
           borderRadius: 6,
         },
       ],
@@ -245,7 +273,8 @@ function renderCharts(byYear, benefByProj, annualRows) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      scales: { y: { beginAtZero: true } },
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, grace: "15%" } },
     },
   });
 }
