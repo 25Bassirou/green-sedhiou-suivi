@@ -32,6 +32,238 @@ st.set_page_config(
 
 SQLITE_FALLBACK_PATH = Path(BASE_DIR) / "green_cloud.db"
 
+# ---------------------------------------------------------------------------
+# Custom CSS Design System (Eco-Modern Green Sédhiou)
+# ---------------------------------------------------------------------------
+CUSTOM_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.stApp {
+    background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 280px, #f8fafc 100%);
+}
+
+/* Sidebar Styling */
+section[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #052e16 0%, #064e3b 55%, #065f46 100%);
+    color: #ecfdf5;
+    border-right: 1px solid rgba(52, 211, 153, 0.2);
+}
+section[data-testid="stSidebar"] * {
+    color: #ecfdf5;
+}
+section[data-testid="stSidebar"] input,
+section[data-testid="stSidebar"] select,
+section[data-testid="stSidebar"] div[data-baseweb="select"] > div {
+    background-color: rgba(255, 255, 255, 0.95) !important;
+    color: #0f172a !important;
+    border-radius: 10px !important;
+}
+section[data-testid="stSidebar"] div[data-baseweb="select"] span,
+section[data-testid="stSidebar"] div[data-baseweb="select"] div {
+    color: #0f172a !important;
+}
+section[data-testid="stSidebar"] button {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+    border: 1px solid rgba(52, 211, 153, 0.45) !important;
+    color: #ffffff !important;
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+}
+section[data-testid="stSidebar"] button:hover {
+    background-color: rgba(16, 185, 129, 0.38) !important;
+}
+
+/* Hero Banner */
+.gs-hero {
+    background: linear-gradient(135deg, #064e3b 0%, #047857 52%, #0d9488 100%);
+    border-radius: 18px;
+    padding: 24px 28px;
+    color: #ffffff;
+    box-shadow: 0 12px 30px -10px rgba(6, 78, 59, 0.45);
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+.gs-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+.gs-hero h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+.gs-hero p {
+    margin: 4px 0 0 0;
+    font-size: 0.88rem;
+    color: #d1fae5;
+}
+.gs-hero-pills {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.gs-pill {
+    background: rgba(6, 78, 59, 0.55);
+    border: 1px solid rgba(167, 243, 208, 0.35);
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-size: 12px;
+    text-align: right;
+}
+.gs-pill strong {
+    display: block;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+/* KPI Cards */
+.gs-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.gs-kpi {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px 18px 16px 18px;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid var(--accent, #047857);
+    box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.gs-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.10);
+}
+.gs-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.gs-kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+.gs-kpi-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: var(--icon-bg, #ecfdf5);
+}
+.gs-kpi-val {
+    font-size: 1.48rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+}
+.gs-kpi-sub {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: #475569;
+}
+
+/* Section Card */
+.gs-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px 20px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.05);
+    margin-bottom: 14px;
+}
+.gs-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.gs-badge-open { background: #fef3c7; color: #92400e; }
+.gs-badge-closed { background: #d1fae5; color: #065f46; }
+.gs-badge-plan { background: #e2e8f0; color: #334155; }
+
+/* Tabs Styling */
+div[data-baseweb="tab-list"] {
+    gap: 8px;
+    background: #ffffff;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+button[data-baseweb="tab"] {
+    border-radius: 10px !important;
+    padding: 8px 16px !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    color: #475569 !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: linear-gradient(135deg, #065f46, #047857) !important;
+    color: #ffffff !important;
+}
+div[data-baseweb="tab-highlight"] {
+    display: none !important;
+}
+
+/* Sidebar Brand Card */
+.gs-sb-brand {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(167, 243, 208, 0.22);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.gs-sb-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 17px;
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+</style>
+"""
+st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
 
 def _get_db_url() -> str:
     try:
@@ -263,6 +495,12 @@ def fmt_fcfa(v) -> str:
     return f"{int(round(float(v))):,} FCFA".replace(",", " ")
 
 
+def fmt_int(v) -> str:
+    if v is None or pd.isna(v):
+        return "—"
+    return f"{int(round(float(v))):,}".replace(",", " ")
+
+
 def build_excel_bytes(df_ann, df_proj, df_act, df_part) -> bytes:
     bio = io.BytesIO()
     with pd.ExcelWriter(bio, engine="openpyxl") as writer:
@@ -274,7 +512,7 @@ def build_excel_bytes(df_ann, df_proj, df_act, df_part) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# Session & Auth Sidebar
+# Session & Sidebar
 # ---------------------------------------------------------------------------
 backend_mode = detect_backend()
 
@@ -286,19 +524,37 @@ if "auth_user" not in st.session_state:
     }
 
 with st.sidebar:
-    st.markdown("### 🌿 Association Green Sédhiou")
-    st.caption("Plateforme de Suivi des Projets & WebSIG (2022–2026)")
+    st.markdown(
+        """
+        <div class="gs-sb-brand">
+          <div class="gs-sb-logo">GS</div>
+          <div>
+            <div style="font-weight:800;font-size:15px;letter-spacing:0.03em;">GREEN SÉDHIOU</div>
+            <div style="font-size:11px;color:#a7f3d0;">Observatoire Projets & WebSIG</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    if backend_mode == "postgres":
-        st.success("Base active : PostgreSQL / PostGIS (`green`)", icon="🗄️")
-    else:
-        st.info("Mode Cloud autonome : SQLite + GeoJSON intégrés", icon="☁️")
-
-    st.divider()
     u = st.session_state.auth_user
-    st.markdown(f"**Profil actif :** `{u['role'].upper()}`  \n{u['full_name']}")
+    role_labels = {
+        "admin": "Administrateur (Accès total)",
+        "equipe": "Équipe Suivi-Éval (Édition)",
+        "partenaire": "Partenaire (Lecture seule)",
+    }
+    st.markdown(
+        f"""
+        <div style="background:rgba(0,0,0,0.22);padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:12px;">
+          <div style="color:#6ee7b7;font-size:10px;font-weight:700;text-transform:uppercase;">Session active</div>
+          <div style="font-weight:700;font-size:13px;margin-top:2px;">{u['full_name']}</div>
+          <div style="color:#d1fae5;font-size:11px;margin-top:2px;">{role_labels.get(u['role'], u['role'])}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    with st.expander("🔐 Changer de compte / Connexion"):
+    with st.expander("🔐 Connexion / Changer de rôle"):
         with st.form("login_form"):
             in_user = st.text_input("Identifiant", placeholder="admin / equipe / partenaire")
             in_pwd = st.text_input("Mot de passe", type="password")
@@ -316,16 +572,18 @@ with st.sidebar:
                     st.rerun()
                 else:
                     st.error("Identifiant ou mot de passe incorrect.")
-        st.caption("Démo : `admin / Green2026!` · `equipe / Equipe2026!` · `partenaire / Partenaire2026!`")
+        st.caption("Comptes : `admin / Green2026!` · `equipe / Equipe2026!` · `partenaire / Partenaire2026!`")
 
-    st.divider()
+    st.markdown("---")
     year_filter = st.selectbox(
-        "📅 Filtrer par année",
+        "📅 Période d'analyse",
         ["Toutes (2022–2026)", "2026", "2025", "2024", "2023", "2022"],
     )
+    st.markdown("---")
+    db_label = "PostgreSQL / PostGIS (`green`)" if backend_mode == "postgres" else "Mode Cloud autonome (SQLite + GeoJSON)"
+    st.caption(f"🗄️ Source : {db_label}")
 
 can_edit = st.session_state.auth_user["role"] in ("admin", "equipe")
-is_admin = st.session_state.auth_user["role"] == "admin"
 
 # Load tables
 ann_rows = run_query("SELECT * FROM annual_summaries ORDER BY year ASC")
@@ -358,7 +616,26 @@ else:
     df_proj_view = df_proj
     df_ann_view = df_ann
 
-st.title("🌿 Suivi des Projets & WebSIG — Association Green Sédhiou")
+# ---------------------------------------------------------------------------
+# Hero Header
+# ---------------------------------------------------------------------------
+db_badge_text = "PostGIS Actif" if backend_mode == "postgres" else "Cloud Autonome"
+st.markdown(
+    f"""
+    <div class="gs-hero">
+      <div>
+        <div class="gs-hero-badge">🌿 Association Green Sédhiou • Casamance, Sénégal</div>
+        <h1>Plateforme de Suivi des Projets &amp; WebSIG</h1>
+        <p>Pilotage stratégique, impact écologique, budgets et cartographie des interventions (2022–2026)</p>
+      </div>
+      <div class="gs-hero-pills">
+        <div class="gs-pill"><span>Période affichée</span><strong>{year_filter}</strong></div>
+        <div class="gs-pill"><span>Moteur SIG</span><strong>{db_badge_text}</strong></div>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 tab_dash, tab_map, tab_proj, tab_part, tab_exp = st.tabs(
     [
@@ -374,19 +651,51 @@ tab_dash, tab_map, tab_proj, tab_part, tab_exp = st.tabs(
 # TAB 1: DASHBOARD
 # ---------------------------------------------------------------------------
 with tab_dash:
-    c1, c2, c3, c4, c5 = st.columns(5)
     total_proj = len(df_proj_view)
+    active_proj = int((df_proj_view["status"] == "En cours").sum()) if total_proj else 0
+    closed_proj = int((df_proj_view["status"] == "Clôturé").sum()) if total_proj else 0
     off_benef = int(df_ann_view["beneficiaries_official"].fillna(0).sum()) if not df_ann_view.empty else 0
     sum_plan = float(df_proj_view["budget_planned_fcfa"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_disb = float(df_proj_view["budget_disbursed_fcfa"].fillna(0).sum()) if not df_proj_view.empty else 0
+    exec_rate = (sum_disb / sum_plan * 100.0) if sum_plan > 0 else 0.0
     sum_ha = float(df_proj_view["mangroves_ha"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_prop = int(df_proj_view["propagules_count"].fillna(0).sum()) if not df_proj_view.empty else 0
+    sum_stoves = int(df_proj_view["improved_stoves_count"].fillna(0).sum()) if not df_proj_view.empty else 0
+    sum_bins = int(df_proj_view["eco_bins_count"].fillna(0).sum()) if not df_proj_view.empty else 0
+    distinct_partners = int(df_part["partner_name"].nunique()) if not df_part.empty else 0
 
-    c1.metric("Projets suivis", f"{total_proj}", f"{int((df_proj_view['status'] == 'En cours').sum()) if total_proj else 0} en cours")
-    c2.metric("Bénéficiaires officiels", f"{off_benef:,}".replace(",", " "), "Bilans consolidés")
-    c3.metric("Budget projets prévu", f"{int(round(sum_plan)):,}".replace(",", " ") + " F", f"Décaissé : {int(round(sum_disb)):,} F".replace(",", " "))
-    c4.metric("Mangroves (fiches)", f"{sum_ha:.2f} ha", f"{sum_prop:,} propagules".replace(",", " "))
-    c5.metric("Partenaires distincts", f"{df_part['partner_name'].nunique() if not df_part.empty else 0}", f"{len(df_act)} activités")
+    st.markdown(
+        f"""
+        <div class="gs-kpi-grid">
+          <div class="gs-kpi" style="--accent:#047857;--icon-bg:#d1fae5;">
+            <div class="gs-kpi-top"><span class="gs-kpi-label">Portefeuille Projets</span><span class="gs-kpi-icon">📁</span></div>
+            <div class="gs-kpi-val">{total_proj} projets</div>
+            <div class="gs-kpi-sub">{active_proj} en cours • {closed_proj} clôturés</div>
+          </div>
+          <div class="gs-kpi" style="--accent:#0d9488;--icon-bg:#ccfbf1;">
+            <div class="gs-kpi-top"><span class="gs-kpi-label">Bénéficiaires Directs</span><span class="gs-kpi-icon">👥</span></div>
+            <div class="gs-kpi-val">{fmt_int(off_benef)}</div>
+            <div class="gs-kpi-sub">Total consolidé bilans officiels</div>
+          </div>
+          <div class="gs-kpi" style="--accent:#d97706;--icon-bg:#fef3c7;">
+            <div class="gs-kpi-top"><span class="gs-kpi-label">Budgets Mobilisés</span><span class="gs-kpi-icon">💰</span></div>
+            <div class="gs-kpi-val">{fmt_int(sum_plan)} F</div>
+            <div class="gs-kpi-sub">Décaissé : {fmt_int(sum_disb)} F ({exec_rate:.1f}%)</div>
+          </div>
+          <div class="gs-kpi" style="--accent:#15803d;--icon-bg:#dcfce7;">
+            <div class="gs-kpi-top"><span class="gs-kpi-label">Mangroves Restaurées</span><span class="gs-kpi-icon">🌱</span></div>
+            <div class="gs-kpi-val">{sum_ha:.2f} ha</div>
+            <div class="gs-kpi-sub">{fmt_int(sum_prop)} propagules (fiches)</div>
+          </div>
+          <div class="gs-kpi" style="--accent:#0284c7;--icon-bg:#e0f2fe;">
+            <div class="gs-kpi-top"><span class="gs-kpi-label">Équipements &amp; Partenaires</span><span class="gs-kpi-icon">🤝</span></div>
+            <div class="gs-kpi-val">{distinct_partners} partenaires</div>
+            <div class="gs-kpi-sub">{sum_stoves} foyers • {sum_bins} poubelles • {len(df_act)} act.</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     col_g1, col_g2 = st.columns(2)
     with col_g1:
@@ -397,51 +706,111 @@ with tab_dash:
             y=["budget_planned_fcfa", "budget_disbursed_fcfa"],
             barmode="group",
             title="Budgets projets par année (FCFA)",
-            labels={"year": "Année", "value": "FCFA", "variable": "Indicateur"},
-            color_discrete_sequence=["#047857", "#34d399"],
+            labels={"year": "Année", "value": "Montant (FCFA)", "variable": ""},
+            color_discrete_sequence=["#065f46", "#34d399"],
         )
-        fig_b.update_layout(height=360, legend_title_text="")
+        fig_b.for_each_trace(lambda t: t.update(name="Prévu" if "planned" in t.name else "Décaissé"))
+        fig_b.update_layout(
+            height=360,
+            paper_bgcolor="rgba(255,255,255,0.9)",
+            plot_bgcolor="rgba(255,255,255,0)",
+            margin=dict(l=20, r=20, t=50, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
         st.plotly_chart(fig_b, use_container_width=True)
 
     with col_g2:
         by_m = df_proj.groupby("year", as_index=False)[["mangroves_ha", "propagules_count"]].sum()
         fig_m = make_subplots(specs=[[{"secondary_y": True}]])
         fig_m.add_trace(go.Bar(x=by_m["year"], y=by_m["mangroves_ha"], name="Surface (ha)", marker_color="#0f766e"), secondary_y=False)
-        fig_m.add_trace(go.Scatter(x=by_m["year"], y=by_m["propagules_count"], name="Propagules", line=dict(color="#f59e0b", width=3)), secondary_y=True)
-        fig_m.update_layout(title="Restauration mangrove par année (fiches projets)", height=360)
+        fig_m.add_trace(
+            go.Scatter(x=by_m["year"], y=by_m["propagules_count"], name="Propagules", mode="lines+markers", line=dict(color="#f59e0b", width=3), marker=dict(size=8)),
+            secondary_y=True,
+        )
+        fig_m.update_layout(
+            title="Restauration mangrove par année (fiches projets)",
+            height=360,
+            paper_bgcolor="rgba(255,255,255,0.9)",
+            plot_bgcolor="rgba(255,255,255,0)",
+            margin=dict(l=20, r=20, t=50, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
         fig_m.update_yaxes(title_text="Hectares", secondary_y=False)
         fig_m.update_yaxes(title_text="Propagules", secondary_y=True)
         st.plotly_chart(fig_m, use_container_width=True)
 
-    st.subheader("Bilans annuels officiels (synthèse des rapports 2022–2026)")
-    st.dataframe(
-        df_ann_view[["year", "zones_count_label", "beneficiaries_official", "budget_official_fcfa", "mangroves_ha_official", "propagules_official", "notes"]],
-        use_container_width=True,
-        hide_index=True,
-    )
+    col_g3, col_g4 = st.columns([2, 1])
+    with col_g3:
+        st.markdown("#### 📋 Bilans annuels officiels (rapports 2022–2026)")
+        st.dataframe(
+            df_ann_view[["year", "zones_count_label", "beneficiaries_official", "budget_official_fcfa", "mangroves_ha_official", "propagules_official", "notes"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+    with col_g4:
+        if not df_part.empty:
+            fin_top = (
+                df_part[df_part["contribution_fcfa"].fillna(0) > 0]
+                .groupby("partner_name", as_index=False)["contribution_fcfa"]
+                .sum()
+                .sort_values("contribution_fcfa", ascending=True)
+                .tail(7)
+            )
+            fig_p = px.bar(
+                fin_top,
+                x="contribution_fcfa",
+                y="partner_name",
+                orientation="h",
+                title="Top Contributions Financières (FCFA)",
+                color_discrete_sequence=["#047857"],
+            )
+            fig_p.update_layout(
+                height=300,
+                paper_bgcolor="rgba(255,255,255,0.9)",
+                plot_bgcolor="rgba(255,255,255,0)",
+                margin=dict(l=10, r=15, t=45, b=10),
+                xaxis_title="",
+                yaxis_title="",
+            )
+            st.plotly_chart(fig_p, use_container_width=True)
 
 # ---------------------------------------------------------------------------
 # TAB 2: WEBSIG MAP
 # ---------------------------------------------------------------------------
 with tab_map:
-    col_ctrl, col_map = st.columns([1, 3])
+    col_ctrl, col_map = st.columns([1, 3.2])
     with col_ctrl:
-        st.subheader("Couches vectorielles")
-        show_z26 = st.checkbox("🟢 Zones intervention 2026 (17)", value=True)
+        st.markdown(
+            """
+            <div class="gs-card">
+              <div style="font-weight:800;font-size:14px;color:#064e3b;margin-bottom:6px;">🛰️ Couches SIG</div>
+              <div style="font-size:11.5px;color:#475569;">Données vectorielles reprojetées de <code>EPSG:32628</code> vers <code>WGS84</code>.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        show_z26 = st.checkbox("🟢 Sites intervention 2026 (17)", value=True)
         show_z25 = st.checkbox("🟠 Zones intervention 2025 (21)", value=True)
-        show_bouno = st.checkbox("🟦 Zone Bouno (polygone)", value=True)
+        show_bouno = st.checkbox("🟦 Polygone Zone Bouno", value=True)
         show_dept = st.checkbox("Limites départementales", value=True)
         show_reg = st.checkbox("Limites régionales", value=True)
-        show_routes = st.checkbox("🛣️ Routes Casamance", value=False)
-        focus_zone = st.radio("Centrer la carte :", ["Région de Sédhiou", "Zone Bouno", "Sénégal complet"], index=0)
+        show_routes = st.checkbox("🛣️ Réseau routier Casamance", value=False)
+        st.markdown("---")
+        focus_zone = st.radio(
+            "📍 Centrage rapide :",
+            ["Région de Sédhiou", "Commune de Diendé", "Goudomp / Djibanar", "Zone Bouno", "Sénégal complet"],
+            index=0,
+        )
 
     with col_map:
-        if focus_zone == "Zone Bouno":
-            center, zoom = [12.593, -15.588], 15
-        elif focus_zone == "Sénégal complet":
-            center, zoom = [14.4, -14.5], 7
-        else:
-            center, zoom = [12.71, -15.55], 9
+        centers = {
+            "Région de Sédhiou": ([12.71, -15.55], 9),
+            "Commune de Diendé": ([12.75, -15.55], 12),
+            "Goudomp / Djibanar": ([12.56, -15.84], 11),
+            "Zone Bouno": ([12.593, -15.588], 15),
+            "Sénégal complet": ([14.4, -14.5], 7),
+        }
+        center, zoom = centers[focus_zone]
 
         m = folium.Map(location=center, zoom_start=zoom, tiles="OpenStreetMap")
         folium.TileLayer(
@@ -472,7 +841,7 @@ with tab_map:
                 name="Routes Casamance",
                 style_function=lambda f: {
                     "color": "#ea580c" if f["properties"].get("revet") == "Bitume" else "#94a3b8",
-                    "weight": 2 if f["properties"].get("revet") == "Bitume" else 1,
+                    "weight": 2.2 if f["properties"].get("revet") == "Bitume" else 1.2,
                 },
             ).add_to(m)
 
@@ -496,8 +865,8 @@ with tab_map:
                     weight=1.5,
                     fill=True,
                     fill_color="#f59e0b",
-                    fill_opacity=0.85,
-                    popup=f"<b>Zone 2025 : {p.get('ccrca') or p.get('CCRCA')}</b><br>Dépt : {p.get('dept') or p.get('DEPT')} ({p.get('reg') or p.get('REG')})",
+                    fill_opacity=0.88,
+                    popup=f"<b>Zone 2025 : {p.get('ccrca')}</b><br>Dépt : {p.get('dept')} ({p.get('reg')})",
                 ).add_to(m)
 
         if show_z26:
@@ -506,25 +875,25 @@ with tab_map:
                 p = feat["properties"]
                 folium.CircleMarker(
                     location=[lat, lon],
-                    radius=7,
+                    radius=7.5,
                     color="#ffffff",
                     weight=2,
                     fill=True,
                     fill_color="#059669",
-                    fill_opacity=0.92,
-                    popup=f"<b>Site 2026 : {p.get('localite') or p.get('LOCALITE')}</b><br>Commune : {p.get('cacrv') or p.get('CACRV')}<br>Dépt : {p.get('departement') or p.get('DEPARTEMEN')}",
+                    fill_opacity=0.95,
+                    popup=f"<b>Site 2026 : {p.get('localite')}</b><br>Commune : {p.get('cacrv')}<br>Dépt : {p.get('departement')}",
                 ).add_to(m)
 
         folium.LayerControl().add_to(m)
-        st_folium(m, width=None, height=560, returned_objects=[])
+        st_folium(m, width=None, height=580, returned_objects=[])
 
 # ---------------------------------------------------------------------------
 # TAB 3: PROJECTS & ACTIVITIES
 # ---------------------------------------------------------------------------
 with tab_proj:
-    f1, f2 = st.columns([2, 1])
-    search_q = f1.text_input("🔎 Rechercher (titre, code, commune, partenaire)")
-    status_f = f2.selectbox("Statut", ["Tous", "En cours", "Clôturé", "Planifié"])
+    f1, f2 = st.columns([2.5, 1])
+    search_q = f1.text_input("🔎 Rechercher un projet, code, commune ou partenaire")
+    status_f = f2.selectbox("Filtrer par statut", ["Tous", "En cours", "Clôturé", "Planifié"])
 
     df_p = df_proj_view.copy()
     if status_f != "Tous" and not df_p.empty:
@@ -546,31 +915,56 @@ with tab_proj:
     )
 
     if not df_p.empty:
-        st.divider()
+        st.markdown("---")
         sel_label = st.selectbox(
-            "📄 Consulter la fiche détaillée d'un projet :",
+            "📄 Fiche détaillée du projet :",
             df_p.apply(lambda r: f"[{r['year']}] {r['code']} — {r['title']}", axis=1).tolist(),
         )
         sel_code = sel_label.split("] ")[1].split(" — ")[0]
         proj = df_p[df_p["code"] == sel_code].iloc[0]
         pid = int(proj["id"])
+        badge_cls = "gs-badge-open" if proj["status"] == "En cours" else ("gs-badge-closed" if proj["status"] == "Clôturé" else "gs-badge-plan")
 
-        d1, d2 = st.columns(2)
-        d1.markdown(f"**Zones d'intervention :** {proj['zones_text'] or proj['region_scope']}")
-        d1.markdown(f"**Description :** {proj['description'] or '—'}")
-        d2.markdown(f"**Budget prévu :** {fmt_fcfa(proj['budget_planned_fcfa'])} | **Décaissé :** {fmt_fcfa(proj['budget_disbursed_fcfa'])} ({proj['execution_rate_pct']}%)")
-        d2.markdown(f"**Partenaires :** {proj['partners_financial'] or ''} | {proj['partners_technical'] or ''}")
+        st.markdown(
+            f"""
+            <div class="gs-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <span style="font-size:11px;font-weight:700;color:#047857;text-transform:uppercase;">{proj['code']} • {proj['year']} • {proj['phase_or_program'] or ''}</span>
+                  <h3 style="margin:4px 0;font-size:1.15rem;font-weight:800;color:#0f172a;">{proj['title']}</h3>
+                  <div style="font-size:12.5px;color:#475569;">📍 <b>Zones :</b> {proj['zones_text'] or proj['region_scope']}</div>
+                </div>
+                <span class="gs-badge {badge_cls}">{proj['status']}</span>
+              </div>
+              <div style="margin-top:12px;font-size:13px;color:#334155;">{proj['description'] or ''}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Budget prévu", fmt_fcfa(proj["budget_planned_fcfa"]))
+        m2.metric("Budget décaissé", fmt_fcfa(proj["budget_disbursed_fcfa"]))
+        m3.metric("Mangroves", f"{proj['mangroves_ha'] or 0} ha", f"{fmt_int(proj['propagules_count'])} propagules")
+        m4.metric("Bénéficiaires fiche", fmt_int(proj["beneficiaries_total"]) if pd.notna(proj["beneficiaries_total"]) else "Consolidé annuel")
+
+        exec_val = float(proj["execution_rate_pct"] or 0)
+        st.progress(min(max(int(exec_val), 0), 100), text=f"Taux d'exécution budgétaire / physique : {exec_val:.1f}%")
         if proj["budget_note"]:
             st.caption(f"ℹ️ {proj['budget_note']}")
 
         sub_act = df_act[df_act["project_id"] == pid] if not df_act.empty else pd.DataFrame()
-        st.markdown(f"**Activités enregistrées ({len(sub_act)})**")
-        if not sub_act.empty:
-            st.dataframe(
-                sub_act[["title", "category", "activity_date", "locality", "achieved_value", "target_value", "unit", "participants_count"]],
-                use_container_width=True,
-                hide_index=True,
-            )
+        sub_pt = df_part[df_part["project_id"] == pid] if not df_part.empty else pd.DataFrame()
+
+        c_a, c_p = st.columns([2, 1])
+        with c_a:
+            st.markdown(f"**Activités menées ({len(sub_act)})**")
+            if not sub_act.empty:
+                st.dataframe(sub_act[["title", "category", "locality", "achieved_value", "unit", "participants_count"]], use_container_width=True, hide_index=True)
+        with c_p:
+            st.markdown(f"**Partenaires associés ({len(sub_pt)})**")
+            if not sub_pt.empty:
+                st.dataframe(sub_pt[["partner_name", "partner_type", "contribution_fcfa"]], use_container_width=True, hide_index=True)
 
         if can_edit:
             with st.expander("➕ Ajouter une activité à ce projet"):
@@ -592,7 +986,7 @@ with tab_proj:
                             st.rerun()
 
     if can_edit:
-        with st.expander("➕ Ajouter un nouveau projet"):
+        with st.expander("➕ Créer un nouveau projet"):
             with st.form("new_proj_form"):
                 np1, np2, np3 = st.columns(3)
                 np_code = np1.text_input("Code projet *")
@@ -624,7 +1018,7 @@ with tab_proj:
 # ---------------------------------------------------------------------------
 with tab_part:
     if not df_part.empty:
-        ptype = st.selectbox("Filtrer par type :", ["Tous", "Financier", "Technique", "Institutionnel", "OCB / Local"])
+        ptype = st.selectbox("Filtrer par type de partenaire :", ["Tous", "Financier", "Technique", "Institutionnel", "OCB / Local"])
         df_pt = df_part if ptype == "Tous" else df_part[df_part["partner_type"] == ptype]
         grouped = (
             df_pt.groupby(["partner_name", "partner_type"], as_index=False)
@@ -641,11 +1035,19 @@ with tab_part:
 # TAB 5: EXPORTS
 # ---------------------------------------------------------------------------
 with tab_exp:
-    st.subheader("Téléchargement des données consolidées")
+    st.markdown(
+        """
+        <div class="gs-card">
+          <h3 style="margin:0 0 4px 0;color:#064e3b;">📤 Centre d'exportation des données</h3>
+          <p style="margin:0;font-size:13px;color:#475569;">Téléchargez les bilans annuels, fiches projets, activités et annuaire des partenaires filtrés selon la période active.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     ec1, ec2 = st.columns(2)
     xlsx_data = build_excel_bytes(df_ann, df_proj_view, df_act, df_part)
     ec1.download_button(
-        "⬇ Télécharger Excel complet (.xlsx)",
+        "⬇ Télécharger le classeur Excel complet (.xlsx)",
         data=xlsx_data,
         file_name=f"green_sedhiou_{year_filter}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -653,7 +1055,7 @@ with tab_exp:
     )
     csv_bytes = ("\ufeff" + df_proj_view.to_csv(index=False, sep=";")).encode("utf-8")
     ec2.download_button(
-        "⬇ Télécharger Projets (.csv)",
+        "⬇ Télécharger la table Projets (.csv UTF-8)",
         data=csv_bytes,
         file_name=f"green_sedhiou_projets_{year_filter}.csv",
         mime="text/csv",

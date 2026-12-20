@@ -6,10 +6,14 @@
   <title>Green Sédhiou — Plateforme de Suivi des Projets & WebSIG</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    .nav-btn.active { background-color: rgba(16, 185, 129, 0.22); color: #ffffff; border-left: 3px solid #34d399; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .nav-btn.active { background-color: rgba(16, 185, 129, 0.24); color: #ffffff; border-left: 3px solid #34d399; font-weight: 600; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     #sigMap { height: calc(100vh - 210px); min-height: 480px; z-index: 1; }
@@ -91,6 +95,23 @@
     <main class="p-6 flex-1 space-y-6">
       <!-- TAB 1: DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel active space-y-6">
+        <div class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-700 text-white p-6 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-4">
+          <div>
+            <span class="inline-block bg-white/15 border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2">
+              🌿 Association Green Sédhiou • Casamance
+            </span>
+            <h2 class="text-xl font-extrabold tracking-tight">Observatoire des Projets, Budgets &amp; Impact Climatique</h2>
+            <p class="text-xs text-emerald-100 mt-1">Consolidation 2022–2026 connectée en direct à PostgreSQL / PostGIS</p>
+          </div>
+          <div class="flex gap-2.5 text-xs">
+            <button onclick="switchTab('map')" class="bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 py-2 rounded-xl font-semibold transition">
+              🗺️ Explorer la Carte SIG
+            </button>
+            <button onclick="switchTab('projects')" class="bg-emerald-400 text-emerald-950 hover:bg-emerald-300 px-3.5 py-2 rounded-xl font-bold transition shadow-sm">
+              📁 Voir les Projets
+            </button>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" id="kpiGrid"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
