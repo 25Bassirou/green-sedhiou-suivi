@@ -27,3 +27,7 @@ Par défaut, l'application se connecte à `postgresql://postgres:123@localhost:5
 1. Connecter le dépôt GitHub `25Bassirou/green-sedhiou-suivi` sur [share.streamlit.io](https://share.streamlit.io).
 2. Sélectionner la branche `main` et le fichier principal **`streamlit_app.py`**.
 3. *(Optionnel)* Ajouter `DATABASE_URL = "postgresql://..."` dans **Advanced settings → Secrets** pour connecter une base PostGIS distante.
+
+## Déploiement Render (Flask + PostgreSQL/PostGIS)
+Le fichier `render.yaml` configure automatiquement la base PostgreSQL/PostGIS gratuite (`green-sedhiou-db`) et le service web Flask (`green-sedhiou-suivi` avec `requirements-render.txt`).
+- Lien Blueprint 1-clic : `https://render.com/deploy?repo=https://github.com/25Bassirou/green-sedhiou-suivi`
