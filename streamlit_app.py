@@ -277,6 +277,9 @@ def _get_db_url() -> str:
     return Config.DATABASE_URL
 
 
+_SQLITE_READY = False
+
+
 @st.cache_resource
 def detect_backend() -> str:
     url = _get_db_url()
@@ -285,8 +288,14 @@ def detect_backend() -> str:
         conn.close()
         return "postgres"
     except Exception:
-        _init_sqlite_fallback()
         return "sqlite"
+
+
+def ensure_sqlite_ready():
+    global _SQLITE_READY
+    if not _SQLITE_READY:
+        _init_sqlite_fallback()
+        _SQLITE_READY = True
 
 
 def _init_sqlite_fallback():
@@ -454,6 +463,7 @@ def run_query(sql: str, params=(), fetch=True, commit=False):
         finally:
             conn.close()
     else:
+        ensure_sqlite_ready()
         sql_lite = sql.replace("%s", "?")
         conn = sqlite3.connect(SQLITE_FALLBACK_PATH)
         conn.row_factory = sqlite3.Row
@@ -553,6 +563,8 @@ def build_excel_bytes(df_ann, df_proj, df_act, df_part) -> bytes:
 # Session & Sidebar
 # ---------------------------------------------------------------------------
 backend_mode = detect_backend()
+if backend_mode == "sqlite":
+    ensure_sqlite_ready()
 
 if "auth_user" not in st.session_state:
     st.session_state.auth_user = {
