@@ -59,6 +59,7 @@ function switchTab(tab) {
 function onYearChange() {
   loadDashboard();
   loadProjects();
+  loadPartners();
 }
 
 async function logout() {
@@ -71,7 +72,7 @@ async function logout() {
 // ---------------------------------------------------------------------------
 async function loadDashboard() {
   const y = currentYear();
-  const res = await fetch(`/api/dashboard?year=${encodeURIComponent(y)}`);
+  const res = await fetch(`/api/dashboard?year=${encodeURIComponent(y)}`, { cache: "no-store" });
   const data = await res.json();
   const agg = data.project_aggregates;
   const off = data.official_totals;
@@ -881,7 +882,7 @@ async function deleteProject(pid) {
 // PARTNERS DIRECTORY
 // ---------------------------------------------------------------------------
 async function loadPartners() {
-  const res = await fetch("/api/partners");
+  const res = await fetch(`/api/partners?year=${encodeURIComponent(currentYear())}`, { cache: "no-store" });
   const data = await res.json();
   allPartnersCache = data.partners || [];
   renderPartners();

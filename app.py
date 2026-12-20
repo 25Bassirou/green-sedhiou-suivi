@@ -133,6 +133,13 @@ def login_required(fn):
     return wrapper
 
 
+@app.after_request
+def add_no_cache_headers(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 def roles_required(*roles):
     def decorator(fn):
         @wraps(fn)
@@ -629,9 +636,13 @@ def api_delete_partner(part_id: int):
 @app.route("/api/partners", methods=["GET"])
 @login_required
 def api_partners_directory():
+    year_param = request.args.get("year", "all")
+    year_val = int(year_param) if year_param and year_param.isdigit() else None
+    where_clause = "WHERE p.year = %s" if year_val else ""
+    params = [year_val] if year_val else []
     with db_cursor(dict_cursor=True) as cur:
         cur.execute(
-            """
+            f"""
             SELECT pp.partner_name,
                    pp.partner_type,
                    COALESCE(SUM(pp.contribution_fcfa), 0) AS total_contribution_fcfa,
@@ -639,9 +650,11 @@ def api_partners_directory():
                    STRING_AGG(DISTINCT (p.year::text || ' — ' || p.title), ' | ') AS projects_list
             FROM project_partners pp
             JOIN projects p ON p.id = pp.project_id
+            {where_clause}
             GROUP BY pp.partner_name, pp.partner_type
             ORDER BY total_contribution_fcfa DESC, project_count DESC, pp.partner_name ASC;
-            """
+            """,
+            params,
         )
         rows = [serialize_row(r) for r in cur.fetchall()]
     return jsonify({"partners": rows})
