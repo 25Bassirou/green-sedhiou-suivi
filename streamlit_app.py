@@ -575,7 +575,8 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    with st.expander("🔐 Connexion / Changer de rôle"):
+    is_default_guest = st.session_state.auth_user["role"] == "partenaire"
+    with st.expander("🔐 Connexion / Changer de rôle", expanded=is_default_guest):
         with st.form("login_form"):
             in_user = st.text_input("Identifiant", placeholder="admin / equipe / partenaire")
             in_pwd = st.text_input("Mot de passe", type="password")
@@ -595,6 +596,15 @@ with st.sidebar:
                     st.error("Identifiant ou mot de passe incorrect.")
         st.caption("Comptes : `admin / Green2026!` · `equipe / Equipe2026!` · `partenaire / Partenaire2026!`")
 
+    if st.session_state.auth_user["role"] != "partenaire":
+        if st.button("🔓 Revenir en mode Partenaire (Déconnexion)", use_container_width=True):
+            st.session_state.auth_user = {
+                "username": "partenaire",
+                "full_name": "Portail Partenaires (Lecture)",
+                "role": "partenaire",
+            }
+            st.rerun()
+
     st.markdown("---")
     year_filter = st.selectbox(
         "📅 Période d'analyse",
@@ -605,6 +615,7 @@ with st.sidebar:
     st.caption(f"🗄️ Source : {db_label}")
 
 can_edit = st.session_state.auth_user["role"] in ("admin", "equipe")
+is_admin = st.session_state.auth_user["role"] == "admin"
 
 # Load tables
 ann_rows = run_query("SELECT * FROM annual_summaries ORDER BY year ASC")
@@ -641,6 +652,12 @@ else:
 # Hero Header
 # ---------------------------------------------------------------------------
 db_badge_text = "PostGIS Actif" if backend_mode == "postgres" else "Cloud Autonome"
+role_pill_text = {
+    "admin": "🔑 Admin (Accès total)",
+    "equipe": "✏️ Équipe (Édition)",
+    "partenaire": "👁️ Lecture seule",
+}.get(st.session_state.auth_user["role"], "Lecture seule")
+
 st.markdown(
     f"""
     <div class="gs-hero">
@@ -650,6 +667,7 @@ st.markdown(
         <p>Pilotage stratégique, impact écologique, budgets et cartographie des interventions (2022–2026)</p>
       </div>
       <div class="gs-hero-pills">
+        <div class="gs-pill"><span>Profil actif</span><strong>{role_pill_text}</strong></div>
         <div class="gs-pill"><span>Période affichée</span><strong>{year_filter}</strong></div>
         <div class="gs-pill"><span>Moteur SIG</span><strong>{db_badge_text}</strong></div>
       </div>
@@ -658,15 +676,19 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_dash, tab_map, tab_proj, tab_part, tab_exp = st.tabs(
-    [
-        "📊 Tableau de bord",
-        "🗺️ Carte WebSIG",
-        "📁 Projets & Activités",
-        "🤝 Partenaires",
-        "📤 Exports",
-    ]
-)
+tab_titles = [
+    "📊 Tableau de bord",
+    "🗺️ Carte WebSIG",
+    "📁 Projets & Activités",
+    "🤝 Partenaires",
+    "📤 Exports",
+]
+if is_admin:
+    tab_titles.append("⚙️ Administration")
+
+tabs = st.tabs(tab_titles)
+tab_dash, tab_map, tab_proj, tab_part, tab_exp = tabs[:5]
+tab_admin = tabs[5] if is_admin else None
 
 # ---------------------------------------------------------------------------
 # TAB 1: DASHBOARD
@@ -974,6 +996,12 @@ with tab_map:
 # TAB 3: PROJECTS & ACTIVITIES
 # ---------------------------------------------------------------------------
 with tab_proj:
+    if is_admin:
+        st.success("🔑 **Mode Administrateur actif** : vous pouvez créer, modifier et supprimer des projets, activités et utilisateurs (onglet ⚙️ Administration).")
+    elif can_edit:
+        st.info("✏️ **Mode Équipe actif** : vous pouvez ajouter de nouveaux projets et activités.")
+    else:
+        st.warning("👁️ **Mode Lecture seule (Partenaire)** : connectez-vous avec `admin / Green2026!` ou `equipe / Equipe2026!` dans le menu à gauche pour créer ou modifier des projets.")
     f1, f2 = st.columns([2.5, 1])
     search_q = f1.text_input("🔎 Rechercher un projet, code, commune ou partenaire")
     status_f = f2.selectbox("Filtrer par statut", ["Tous", "En cours", "Clôturé", "Planifié"])
@@ -1150,3 +1178,59 @@ with tab_exp:
         mime="text/csv",
         use_container_width=True,
     )
+
+# ---------------------------------------------------------------------------
+# TAB 6: ADMINISTRATION (ADMIN ONLY)
+# ---------------------------------------------------------------------------
+if is_admin and tab_admin is not None:
+    with tab_admin:
+        st.markdown(
+            """
+            <div class="gs-card">
+              <h3 style="margin:0 0 4px 0;color:#064e3b;">⚙️ Espace Administration (Réservé au rôle Admin)</h3>
+              <p style="margin:0;font-size:13px;color:#475569;">Gérez les comptes utilisateurs, les rôles et les suppressions de projets.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        users_list = run_query("SELECT id, username, full_name, role, organization FROM users ORDER BY id ASC")
+        st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
+        st.dataframe(pd.DataFrame(users_list), use_container_width=True, hide_index=True)
+
+        with st.expander("➕ Créer un nouveau compte utilisateur"):
+            with st.form("admin_create_user"):
+                uc1, uc2, uc3, uc4 = st.columns(4)
+                nu_user = uc1.text_input("Identifiant *")
+                nu_name = uc2.text_input("Nom complet *")
+                nu_pwd = uc3.text_input("Mot de passe *", type="password")
+                nu_role = uc4.selectbox("Rôle", ["partenaire", "equipe", "admin"])
+                if st.form_submit_button("Créer l'utilisateur"):
+                    if nu_user.strip() and nu_name.strip() and nu_pwd:
+                        existing = run_query("SELECT id FROM users WHERE username = %s", (nu_user.strip(),))
+                        if existing:
+                            st.error("Cet identifiant existe déjà.")
+                        else:
+                            run_query(
+                                "INSERT INTO users (username, full_name, password_hash, role, organization) VALUES (%s, %s, %s, %s, %s)",
+                                (nu_user.strip(), nu_name.strip(), generate_password_hash(nu_pwd), nu_role, "Association Green Sédhiou"),
+                                fetch=False,
+                                commit=True,
+                            )
+                            st.success(f"Compte `{nu_user.strip()}` créé !")
+                            st.rerun()
+
+        if not df_proj.empty:
+            st.divider()
+            st.subheader("🗑️ Supprimer un projet")
+            del_choice = st.selectbox(
+                "Sélectionner le projet à supprimer :",
+                df_proj.apply(lambda r: f"{int(r['id'])} — [{r['year']}] {r['code']} ({r['title']})", axis=1).tolist(),
+            )
+            if st.button("Supprimer définitivement ce projet", type="secondary"):
+                del_id = int(del_choice.split(" — ")[0])
+                run_query("DELETE FROM projects WHERE id = %s", (del_id,), fetch=False, commit=True)
+                if detect_backend() == "postgres":
+                    sync_zone_activities_pg()
+                st.cache_data.clear()
+                st.success("Projet supprimé.")
+                st.rerun()
