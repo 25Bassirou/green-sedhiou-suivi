@@ -309,7 +309,8 @@ def _init_sqlite_fallback():
             full_name TEXT NOT NULL,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL,
-            organization TEXT
+            organization TEXT,
+            is_active INTEGER DEFAULT 1
         );
         CREATE TABLE IF NOT EXISTS annual_summaries (
             year INTEGER PRIMARY KEY,
@@ -396,10 +397,13 @@ def _init_sqlite_fallback():
                 "INSERT INTO sig_zones_2026 (region, departement, cav, cacrv, localite, lon, lat) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (p.get("region"), p.get("departement"), p.get("cav"), p.get("cacrv"), p.get("localite"), lon, lat),
             )
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(users);").fetchall()]
+    if "is_active" not in cols:
+        cur.execute("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1;")
     if cur.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         for u, fn, pwd, role, org in USERS_SEED:
             cur.execute(
-                "INSERT INTO users (username, full_name, password_hash, role, organization) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO users (username, full_name, password_hash, role, organization, is_active) VALUES (?, ?, ?, ?, ?, 1)",
                 (u, fn, generate_password_hash(pwd), role, org),
             )
     if cur.execute("SELECT COUNT(*) FROM annual_summaries").fetchone()[0] == 0:
@@ -560,18 +564,63 @@ def build_excel_bytes(df_ann, df_proj, df_act, df_part) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# Session & Sidebar
+# Session & Mandatory Authentication Gate
 # ---------------------------------------------------------------------------
 backend_mode = detect_backend()
 if backend_mode == "sqlite":
     ensure_sqlite_ready()
 
 if "auth_user" not in st.session_state:
-    st.session_state.auth_user = {
-        "username": "partenaire",
-        "full_name": "Portail Partenaires (Lecture)",
-        "role": "partenaire",
-    }
+    st.session_state.auth_user = None
+
+if not st.session_state.auth_user:
+    st.markdown(
+        """
+        <style>
+        section[data-testid="stSidebar"] { display: none; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    _, col_mid, _ = st.columns([1, 1.5, 1])
+    with col_mid:
+        logo_path = Path(BASE_DIR) / "static" / "logo_green_sedhiou.jpg"
+        c_logo, c_txt = st.columns([1, 3])
+        if logo_path.exists():
+            c_logo.image(str(logo_path), width=86)
+        c_txt.markdown(
+            """
+            <div style="padding-top:6px;">
+              <div style="font-size:11px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:0.06em;">Association Green Sédhiou</div>
+              <h2 style="margin:2px 0 4px 0;color:#064e3b;font-weight:800;">Plateforme Suivi &amp; WebSIG</h2>
+              <p style="margin:0;font-size:13px;color:#475569;">Connexion obligatoire avant d'accéder à la plateforme.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown("---")
+        with st.form("gate_login_form"):
+            in_user = st.text_input("Identifiant", placeholder="Votre identifiant")
+            in_pwd = st.text_input("Mot de passe", type="password", placeholder="••••••••")
+            submitted = st.form_submit_button("🔐 Se connecter", use_container_width=True)
+            if submitted:
+                found = run_query(
+                    "SELECT id, username, full_name, password_hash, role, organization, is_active FROM users WHERE username = %s",
+                    (in_user.strip(),),
+                )
+                if found and found[0].get("is_active", 1) and check_password_hash(found[0]["password_hash"], in_pwd):
+                    st.session_state.auth_user = {
+                        "id": found[0]["id"],
+                        "username": found[0]["username"],
+                        "full_name": found[0]["full_name"],
+                        "role": found[0]["role"],
+                        "organization": found[0].get("organization"),
+                    }
+                    st.rerun()
+                else:
+                    st.error("Identifiant incorrect, mot de passe invalide ou compte désactivé.")
+        st.info("ℹ️ Les comptes des utilisateurs (Équipe et Partenaires) sont créés par l'Administrateur dans l'espace Administration.")
+    st.stop()
 
 with st.sidebar:
     logo_path = Path(BASE_DIR) / "static" / "logo_green_sedhiou.jpg"
@@ -618,35 +667,9 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    is_default_guest = st.session_state.auth_user["role"] == "partenaire"
-    with st.expander("🔐 Connexion / Changer de rôle", expanded=is_default_guest):
-        with st.form("login_form"):
-            in_user = st.text_input("Identifiant", placeholder="admin / equipe / partenaire")
-            in_pwd = st.text_input("Mot de passe", type="password")
-            if st.form_submit_button("Se connecter", use_container_width=True):
-                found = run_query(
-                    "SELECT id, username, full_name, password_hash, role FROM users WHERE username = %s",
-                    (in_user.strip(),),
-                )
-                if found and check_password_hash(found[0]["password_hash"], in_pwd):
-                    st.session_state.auth_user = {
-                        "username": found[0]["username"],
-                        "full_name": found[0]["full_name"],
-                        "role": found[0]["role"],
-                    }
-                    st.rerun()
-                else:
-                    st.error("Identifiant ou mot de passe incorrect.")
-        st.caption("Comptes : `admin / Green2026!` · `equipe / Equipe2026!` · `partenaire / Partenaire2026!`")
-
-    if st.session_state.auth_user["role"] != "partenaire":
-        if st.button("🔓 Revenir en mode Partenaire (Déconnexion)", use_container_width=True):
-            st.session_state.auth_user = {
-                "username": "partenaire",
-                "full_name": "Portail Partenaires (Lecture)",
-                "role": "partenaire",
-            }
-            st.rerun()
+    if st.button("🚪 Déconnexion", use_container_width=True):
+        st.session_state.auth_user = None
+        st.rerun()
 
     st.markdown("---")
     year_filter = st.selectbox(
@@ -1272,31 +1295,49 @@ if is_admin and tab_admin is not None:
             """,
             unsafe_allow_html=True,
         )
-        users_list = run_query("SELECT id, username, full_name, role, organization FROM users ORDER BY id ASC")
+        users_list = run_query("SELECT id, username, full_name, role, organization, is_active FROM users ORDER BY id ASC")
         st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
         st.dataframe(pd.DataFrame(users_list), use_container_width=True, hide_index=True)
 
-        with st.expander("➕ Créer un nouveau compte utilisateur"):
+        with st.expander("➕ Créer un accès pour un utilisateur", expanded=True):
             with st.form("admin_create_user"):
-                uc1, uc2, uc3, uc4 = st.columns(4)
+                uc1, uc2, uc3 = st.columns(3)
                 nu_user = uc1.text_input("Identifiant *")
                 nu_name = uc2.text_input("Nom complet *")
                 nu_pwd = uc3.text_input("Mot de passe *", type="password")
+                uc4, uc5 = st.columns(2)
                 nu_role = uc4.selectbox("Rôle", ["partenaire", "equipe", "admin"])
-                if st.form_submit_button("Créer l'utilisateur"):
+                nu_org = uc5.text_input("Organisation", value="Association Green Sédhiou")
+                if st.form_submit_button("Créer cet accès"):
                     if nu_user.strip() and nu_name.strip() and nu_pwd:
                         existing = run_query("SELECT id FROM users WHERE username = %s", (nu_user.strip(),))
                         if existing:
                             st.error("Cet identifiant existe déjà.")
                         else:
                             run_query(
-                                "INSERT INTO users (username, full_name, password_hash, role, organization) VALUES (%s, %s, %s, %s, %s)",
-                                (nu_user.strip(), nu_name.strip(), generate_password_hash(nu_pwd), nu_role, "Association Green Sédhiou"),
+                                "INSERT INTO users (username, full_name, password_hash, role, organization, is_active) VALUES (%s, %s, %s, %s, %s, %s)",
+                                (nu_user.strip(), nu_name.strip(), generate_password_hash(nu_pwd), nu_role, nu_org.strip() or "Association Green Sédhiou", 1 if backend_mode == "sqlite" else True),
                                 fetch=False,
                                 commit=True,
                             )
-                            st.success(f"Compte `{nu_user.strip()}` créé !")
+                            st.success(f"Accès créé pour `{nu_user.strip()}` ({nu_role}) !")
                             st.rerun()
+
+        other_users = [usr for usr in users_list if usr["username"] != st.session_state.auth_user["username"]]
+        if other_users:
+            st.subheader("🔒 Activer / Désactiver un compte")
+            sel_u = st.selectbox(
+                "Sélectionner un utilisateur :",
+                [f"{usr['id']} — {usr['username']} ({usr['role']}) [{'Actif' if usr.get('is_active', 1) else 'Désactivé'}]" for usr in other_users],
+            )
+            uid_sel = int(sel_u.split(" — ")[0])
+            curr_obj = next(usr for usr in other_users if usr["id"] == uid_sel)
+            curr_active = bool(curr_obj.get("is_active", 1))
+            if st.button("Désactiver ce compte" if curr_active else "Réactiver ce compte"):
+                next_val = (0 if curr_active else 1) if backend_mode == "sqlite" else (not curr_active)
+                run_query("UPDATE users SET is_active = %s WHERE id = %s", (next_val, uid_sel), fetch=False, commit=True)
+                st.success("Statut du compte mis à jour.")
+                st.rerun()
 
         if not df_proj.empty:
             st.divider()

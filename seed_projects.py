@@ -4,8 +4,6 @@ from db import db_cursor, init_schema
 
 USERS_SEED = [
     ("admin", "Administrateur Green Sédhiou", "Green2026!", "admin", "Association Green Sédhiou"),
-    ("equipe", "Équipe Suivi-Évaluation", "Equipe2026!", "equipe", "Association Green Sédhiou"),
-    ("partenaire", "Portail Partenaires", "Partenaire2026!", "partenaire", "Partenaires Techniques & Financiers"),
 ]
 
 ANNUAL_SUMMARIES = [
