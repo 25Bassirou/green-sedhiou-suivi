@@ -173,15 +173,10 @@
               <div class="space-y-2 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer font-semibold text-rose-700 bg-rose-50 px-2 py-1.5 rounded-lg border border-rose-200">
                   <input type="checkbox" checked onchange="toggleHeatmap(this.checked)" class="accent-rose-600" />
-                  <span>🔥 Carte de chaleur (densité)</span>
+                  <span>🔥 Carte de chaleur (densité 2026)</span>
                 </label>
                 <div class="pl-1 pb-1">
-                  <select id="heatmapScope" onchange="reloadHeatmap()" class="w-full px-2 py-1 rounded border border-slate-300 text-[11px] bg-white">
-                    <option value="all">Densité globale (2025 + 2026)</option>
-                    <option value="2026">Zones 2026 uniquement</option>
-                    <option value="2025">Zones 2025 uniquement</option>
-                  </select>
-                  <div class="mt-1.5">
+                  <div class="mt-1">
                     <div class="h-2 rounded-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-red-600"></div>
                     <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
                       <span>Faible</span><span>Moyenne</span><span>Forte concentration</span>
@@ -191,17 +186,7 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked onchange="toggleSigLayer('zones_2026', this.checked)" class="accent-emerald-700" />
                   <span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
-                  <span>Zones intervention 2026 (<span id="cntZ26">—</span>)</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked onchange="toggleSigLayer('zones_2025', this.checked)" class="accent-amber-600" />
-                  <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
-                  <span>Zones intervention 2025 (<span id="cntZ25">—</span>)</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked onchange="toggleSigLayer('zone_bouno', this.checked)" class="accent-teal-700" />
-                  <span class="w-3 h-3 rounded bg-teal-500/60 border border-teal-800 inline-block"></span>
-                  <span>Zone de Bouno (<span id="bounoHa">—</span> ha)</span>
+                  <span>Sites d'intervention (<span id="cntZ26">—</span>)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked onchange="toggleSigLayer('limites_departementales', this.checked)" class="accent-slate-700" />
@@ -225,7 +210,7 @@
               <div class="text-xs font-bold text-slate-700">Navigation rapide</div>
               <div class="grid grid-cols-2 gap-1.5 text-xs">
                 <button onclick="zoomTo('sedhiou')" class="px-2 py-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium">Sédhiou</button>
-                <button onclick="zoomTo('bouno')" class="px-2 py-1.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium">Zone Bouno</button>
+                <button onclick="zoomTo('diende')" class="px-2 py-1.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium">Diendé</button>
                 <button onclick="zoomTo('casamance')" class="px-2 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Casamance</button>
                 <button onclick="zoomTo('senegal')" class="px-2 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Sénégal</button>
               </div>
@@ -246,15 +231,11 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-800">📋 Table attributaire des points SIG (Localités ↔ Projets &amp; Activités)</h3>
-              <p class="text-[11px] text-slate-500">Colonnes issues directement des tables PostGIS <code>sig_zones_intervention_2026</code> et <code>sig_zones_intervention_2025</code>.</p>
+              <p class="text-[11px] text-slate-500">Sites d'intervention issus de la table PostGIS <code>sig_zones_intervention_2026</code> — cliquez sur une ligne ou sur <b>Popup</b> pour afficher la fiche complète.</p>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
-              <select id="attrLayerSelect" onchange="renderSigAttrTable()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
-                <option value="zones_2026">Sites d'intervention 2026 (17)</option>
-                <option value="zones_2025">Zones d'intervention 2025 (21)</option>
-              </select>
-              <input id="attrSearchInput" oninput="renderSigAttrTable()" type="text" placeholder="Filtrer localité ou activité..."
-                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56 outline-none focus:ring-2 focus:ring-emerald-600" />
+              <input id="attrSearchInput" oninput="renderSigAttrTable()" type="text" placeholder="Filtrer localité, commune ou activité..."
+                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-64 outline-none focus:ring-2 focus:ring-emerald-600" />
             </div>
           </div>
           <div class="overflow-x-auto max-h-96">
