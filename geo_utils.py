@@ -91,21 +91,29 @@ def load_geojson_wgs84(filename: str, simplify_stride: int = 1) -> dict:
 
 
 def compute_heatmap_points(z25_features: list, z26_features: list, projects: list, scope: str = "all") -> dict:
-    """Build weighted [lat, lon, intensity] heatmap points from intervention zones and project presence."""
+    """Build normalized weighted [lat, lon, intensity] heatmap points from intervention zones."""
     proj_texts = [
-        f"{p.get('zones_text') or ''} {p.get('region_scope') or ''}".lower()
+        _norm(f"{p.get('zones_text') or ''} {p.get('title') or ''} {p.get('description') or ''}")
         for p in (projects or [])
     ]
 
-    def _weight_for(names):
-        tokens = [str(n).strip().lower() for n in names if n and str(n).strip()]
-        hits = 0
-        for txt in proj_texts:
-            if any(tok in txt for tok in tokens):
-                hits += 1
-        return float(1 + hits)
+    def _raw_weight(props: dict, names: list) -> float:
+        nb_p = int(props.get("nb_projets") or 0)
+        nb_a = int(props.get("nb_activites") or 0)
+        if nb_p > 0 or nb_a > 0:
+            return float(1 + nb_p * 2 + nb_a)
+        search_terms = set()
+        for n in names:
+            normed = _norm(n)
+            if not normed or len(normed) < 3:
+                continue
+            search_terms.add(normed)
+            for alias in LOCALITY_ALIASES.get(normed, []):
+                search_terms.add(alias)
+        hits = sum(1 for txt in proj_texts if any(tok in txt for tok in search_terms))
+        return float(1 + hits * 2)
 
-    points = []
+    raw_points = []
     hotspots = {}
 
     if scope in ("all", "2026"):
@@ -117,8 +125,8 @@ def compute_heatmap_points(z25_features: list, z26_features: list, projects: lis
             p = feat.get("properties") or {}
             loc = p.get("localite") or p.get("LOCALITE") or ""
             cacrv = p.get("cacrv") or p.get("CACRV") or ""
-            w = _weight_for([loc, cacrv])
-            points.append([lat, lon, w])
+            w = _raw_weight(p, [loc, cacrv])
+            raw_points.append([lat, lon, w])
             label = loc or cacrv or "Site 2026"
             hotspots[label] = max(hotspots.get(label, 0.0), w)
 
@@ -131,18 +139,23 @@ def compute_heatmap_points(z25_features: list, z26_features: list, projects: lis
             p = feat.get("properties") or {}
             ccrca = p.get("ccrca") or p.get("CCRCA") or ""
             dept = p.get("dept") or p.get("DEPT") or ""
-            w = _weight_for([ccrca, dept if ccrca == dept else ""])
-            points.append([lat, lon, w])
+            w = _raw_weight(p, [ccrca, dept if _norm(ccrca) == _norm(dept) else ""])
+            raw_points.append([lat, lon, w])
             label = ccrca or dept or "Zone 2025"
             hotspots[label] = max(hotspots.get(label, 0.0), w)
 
-    max_intensity = max((pt[2] for pt in points), default=1.0)
+    raw_max = max((pt[2] for pt in raw_points), default=1.0)
+    points = [
+        [lat, lon, round(0.35 + 0.65 * (w / raw_max), 3)]
+        for lat, lon, w in raw_points
+    ]
     top_spots = sorted(hotspots.items(), key=lambda x: x[1], reverse=True)[:5]
     return {
         "points": points,
         "count": len(points),
-        "max_intensity": max_intensity,
-        "top_hotspots": [{"name": k, "weight": v} for k, v in top_spots],
+        "max_intensity": 1.0,
+        "raw_max": raw_max,
+        "top_hotspots": [{"name": k, "weight": int(v)} for k, v in top_spots],
     }
 
 

@@ -1247,10 +1247,11 @@ if active_section == "map":
                 HeatMap(
                     hdata["points"],
                     name="Carte de chaleur (densité)",
-                    radius=28,
-                    blur=20,
-                    max_zoom=12,
-                    gradient={"0.2": "#10b981", "0.5": "#facc15", "0.8": "#f97316", "1.0": "#dc2626"},
+                    radius=34,
+                    blur=22,
+                    min_opacity=0.42,
+                    max_zoom=11,
+                    gradient={"0.2": "#10b981", "0.45": "#facc15", "0.72": "#f97316", "1.0": "#dc2626"},
                 ).add_to(m)
 
         folium.LayerControl().add_to(m)

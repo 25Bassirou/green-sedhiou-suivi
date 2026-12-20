@@ -702,13 +702,13 @@ def api_sig_heatmap():
     if scope not in ("all", "2025", "2026"):
         scope = "all"
     z25 = _fetch_geojson(
-        "SELECT reg, dept, ccrca, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2025;"
+        "SELECT reg, dept, ccrca, nb_projets, nb_activites, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2025;"
     )["features"]
     z26 = _fetch_geojson(
-        "SELECT region, departement, cacrv, localite, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2026;"
+        "SELECT region, departement, cacrv, localite, nb_projets, nb_activites, ST_AsGeoJSON(geom)::json AS geojson FROM sig_zones_intervention_2026;"
     )["features"]
     with db_cursor(dict_cursor=True) as cur:
-        cur.execute("SELECT zones_text, region_scope FROM projects;")
+        cur.execute("SELECT zones_text, title, description FROM projects;")
         projs = cur.fetchall()
     return jsonify(compute_heatmap_points(z25, z26, projs, scope=scope))
 

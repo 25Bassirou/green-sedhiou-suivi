@@ -56,7 +56,13 @@ function switchTab(tab) {
 
   if (tab === "map") {
     initMap();
-    setTimeout(() => mapInstance && mapInstance.invalidateSize(), 200);
+    if (mapInstance) mapInstance.invalidateSize();
+    setTimeout(() => {
+      if (mapInstance) {
+        mapInstance.invalidateSize();
+        if (heatLayer && heatLayer._reset) heatLayer._reset();
+      }
+    }, 250);
   } else if (tab === "partners") {
     loadPartners();
   } else if (tab === "exports" && IS_ADMIN) {
@@ -340,14 +346,19 @@ async function reloadHeatmap() {
     heatLayer = null;
   }
   if (data.points && data.points.length && typeof L.heatLayer === "function") {
+    mapInstance.invalidateSize();
     heatLayer = L.heatLayer(data.points, {
-      radius: 28,
-      blur: 20,
-      maxZoom: 12,
-      max: data.max_intensity || 5,
-      gradient: { 0.2: "#10b981", 0.5: "#facc15", 0.8: "#f97316", 1.0: "#dc2626" },
+      radius: 36,
+      blur: 22,
+      minOpacity: 0.42,
+      maxZoom: 11,
+      max: data.max_intensity || 1.0,
+      gradient: { 0.2: "#10b981", 0.45: "#facc15", 0.72: "#f97316", 1.0: "#dc2626" },
     });
-    if (heatEnabled) heatLayer.addTo(mapInstance);
+    if (heatEnabled) {
+      heatLayer.addTo(mapInstance);
+      if (heatLayer._reset) heatLayer._reset();
+    }
   }
   if (data.top_hotspots && data.top_hotspots.length) {
     document.getElementById("sigClickInfo").innerHTML =
