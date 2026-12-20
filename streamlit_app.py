@@ -285,7 +285,20 @@ def detect_backend() -> str:
     url = _get_db_url()
     try:
         conn = psycopg2.connect(url, connect_timeout=3)
-        conn.close()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+                    ALTER TABLE users ADD CONSTRAINT users_role_check
+                        CHECK (role IN ('admin', 'coordinateur', 'raf', 'resp_programme', 'resp_projet', 'equipe', 'partenaire'));
+                    """
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+        finally:
+            conn.close()
         return "postgres"
     except Exception:
         return "sqlite"
@@ -696,17 +709,22 @@ with st.sidebar:
         )
 
     u = st.session_state.auth_user
-    role_labels = {
-        "admin": "Administrateur (Accès total)",
-        "equipe": "Équipe Suivi-Éval (Édition)",
-        "partenaire": "Partenaire (Lecture seule)",
+    ROLE_META = {
+        "admin": ("🔑 Admin SIG (Accès total)", "Administrateur SIG (Accès total)"),
+        "coordinateur": ("👁️ Coordinateur (Lecture)", "Coordinateur (Lecture seule)"),
+        "raf": ("👁️ Resp. Admin & Fin. (Lecture)", "Responsable Admin et financier (Lecture seule)"),
+        "resp_programme": ("👁️ Resp. Programme (Lecture)", "Responsable programme (Lecture seule)"),
+        "resp_projet": ("✏️ Resp. Projet (Ajout)", "Responsable projet (Ajout projets & zones, sans suppression)"),
+        "equipe": ("✏️ Équipe (Ajout)", "Équipe Suivi-Éval (Ajout sans suppression)"),
+        "partenaire": ("👁️ Lecture seule", "Partenaire (Lecture seule)"),
     }
+    ASSIGNABLE_ROLES = ["coordinateur", "raf", "resp_programme", "resp_projet", "admin"]
     st.markdown(
         f"""
         <div style="background:rgba(0,0,0,0.22);padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:12px;">
           <div style="color:#6ee7b7;font-size:10px;font-weight:700;text-transform:uppercase;">Session active</div>
           <div style="font-weight:700;font-size:13px;margin-top:2px;">{u['full_name']}</div>
-          <div style="color:#d1fae5;font-size:11px;margin-top:2px;">{role_labels.get(u['role'], u['role'])}</div>
+          <div style="color:#d1fae5;font-size:11px;margin-top:2px;">{ROLE_META.get(u['role'], ('Lecture seule', u['role']))[1]}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -732,7 +750,7 @@ with st.sidebar:
     db_label = "PostgreSQL / PostGIS (`green`)" if backend_mode == "postgres" else "Mode Cloud autonome (SQLite + GeoJSON)"
     st.caption(f"🗄️ Source : {db_label}")
 
-can_edit = st.session_state.auth_user["role"] in ("admin", "equipe")
+can_edit = st.session_state.auth_user["role"] in ("admin", "resp_projet", "equipe")
 is_admin = st.session_state.auth_user["role"] == "admin"
 
 # Load tables
@@ -774,11 +792,7 @@ else:
 # Hero Header
 # ---------------------------------------------------------------------------
 db_badge_text = "PostGIS Actif" if backend_mode == "postgres" else "Cloud Autonome"
-role_pill_text = {
-    "admin": "🔑 Admin (Accès total)",
-    "equipe": "✏️ Équipe (Édition)",
-    "partenaire": "👁️ Lecture seule",
-}.get(st.session_state.auth_user["role"], "Lecture seule")
+role_pill_text = ROLE_META.get(st.session_state.auth_user["role"], ("👁️ Lecture seule", "Lecture seule"))[0]
 
 st.markdown(
     f"""
@@ -1282,11 +1296,11 @@ if active_section == "map":
 # ---------------------------------------------------------------------------
 if active_section == "projects":
     if is_admin:
-        st.success("🔑 **Mode Administrateur actif** : vous pouvez créer, modifier et supprimer des projets, activités et utilisateurs (onglet ⚙️ Administration).")
+        st.success("🔑 **Mode Administrateur SIG actif** : accès complet (projets, zones SIG, gestion des comptes, audit et suppressions).")
     elif can_edit:
-        st.info("✏️ **Mode Équipe actif** : vous pouvez ajouter de nouveaux projets et activités.")
+        st.info("✏️ **Mode Responsable projet actif** : vous pouvez ajouter et modifier des projets, activités et zones d'intervention (la suppression est réservée à l'Admin SIG).")
     else:
-        st.warning("👁️ **Mode Lecture seule (Partenaire)** : connectez-vous avec `admin / Green2026!` ou `equipe / Equipe2026!` dans le menu à gauche pour créer ou modifier des projets.")
+        st.warning("👁️ **Mode Lecture seule** : consultation du tableau de bord, de la carte WebSIG et exports autorisés (modifications réservées au Responsable projet et à l'Admin SIG).")
     f1, f2 = st.columns([2.5, 1])
     search_q = f1.text_input("🔎 Rechercher un projet, code, commune ou partenaire")
     status_f = f2.selectbox("Filtrer par statut", ["Tous", "En cours", "Clôturé", "Planifié"])
@@ -1547,16 +1561,23 @@ if is_admin and active_section == "admin":
         )
         users_list = run_query("SELECT id, username, full_name, role, organization, is_active FROM users ORDER BY id ASC")
         st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
-        st.dataframe(pd.DataFrame(users_list), use_container_width=True, hide_index=True)
+        df_u = pd.DataFrame(users_list)
+        if not df_u.empty:
+            df_u["role_libelle"] = df_u["role"].map(lambda r: ROLE_META.get(r, (r, r))[1])
+        st.dataframe(df_u, use_container_width=True, hide_index=True)
 
-        with st.expander("➕ Créer un accès pour un utilisateur", expanded=True):
+        with st.expander("➕ Accorder un nouvel accès (créer un utilisateur)", expanded=True):
             with st.form("admin_create_user"):
                 uc1, uc2, uc3 = st.columns(3)
                 nu_user = uc1.text_input("Identifiant *")
                 nu_name = uc2.text_input("Nom complet *")
                 nu_pwd = uc3.text_input("Mot de passe *", type="password")
                 uc4, uc5 = st.columns(2)
-                nu_role = uc4.selectbox("Rôle", ["partenaire", "equipe", "admin"])
+                nu_role = uc4.selectbox(
+                    "Rôle & Niveau d'accès *",
+                    ASSIGNABLE_ROLES,
+                    format_func=lambda r: ROLE_META[r][1],
+                )
                 nu_org = uc5.text_input("Organisation", value="Association Green Sédhiou")
                 if st.form_submit_button("Créer cet accès"):
                     if nu_user.strip() and nu_name.strip() and nu_pwd:
@@ -1571,25 +1592,61 @@ if is_admin and active_section == "admin":
                                 commit=True,
                             )
                             log_audit_st("AJOUT", "Utilisateur", None, f"{nu_user.strip()} ({nu_role})", nu_name.strip())
-                            st.success(f"Accès créé pour `{nu_user.strip()}` ({nu_role}) !")
+                            st.success(f"Accès créé pour `{nu_user.strip()}` : {ROLE_META[nu_role][1]}")
                             st.rerun()
 
         other_users = [usr for usr in users_list if usr["username"] != st.session_state.auth_user["username"]]
         if other_users:
-            st.subheader("🔒 Activer / Désactiver un compte")
-            sel_u = st.selectbox(
-                "Sélectionner un utilisateur :",
-                [f"{usr['id']} — {usr['username']} ({usr['role']}) [{'Actif' if usr.get('is_active', 1) else 'Désactivé'}]" for usr in other_users],
-            )
-            uid_sel = int(sel_u.split(" — ")[0])
-            curr_obj = next(usr for usr in other_users if usr["id"] == uid_sel)
-            curr_active = bool(curr_obj.get("is_active", 1))
-            if st.button("Désactiver ce compte" if curr_active else "Réactiver ce compte"):
-                next_val = (0 if curr_active else 1) if backend_mode == "sqlite" else (not curr_active)
-                run_query("UPDATE users SET is_active = %s WHERE id = %s", (next_val, uid_sel), fetch=False, commit=True)
-                log_audit_st("MODIFICATION", "Utilisateur", uid_sel, curr_obj["username"], f"Actif : {not curr_active}")
-                st.success("Statut du compte mis à jour.")
-                st.rerun()
+            with st.expander("✏️ Modifier les accès d'un utilisateur existant", expanded=True):
+                sel_u = st.selectbox(
+                    "Choisir l'utilisateur à modifier :",
+                    [f"{usr['id']} — {usr['username']} ({ROLE_META.get(usr['role'], (usr['role'], usr['role']))[1]}) [{'Actif' if usr.get('is_active', 1) else 'Désactivé'}]" for usr in other_users],
+                )
+                uid_sel = int(sel_u.split(" — ")[0])
+                curr_obj = next(usr for usr in other_users if usr["id"] == uid_sel)
+                role_choices = ASSIGNABLE_ROLES if curr_obj["role"] in ASSIGNABLE_ROLES else ASSIGNABLE_ROLES + [curr_obj["role"]]
+                with st.form("admin_edit_user"):
+                    ec1, ec2 = st.columns(2)
+                    eu_name = ec1.text_input("Nom complet *", value=curr_obj.get("full_name") or "")
+                    eu_org = ec2.text_input("Organisation", value=curr_obj.get("organization") or "Association Green Sédhiou")
+                    ec3, ec4, ec5 = st.columns(3)
+                    eu_role = ec3.selectbox(
+                        "Nouveau rôle *",
+                        role_choices,
+                        index=role_choices.index(curr_obj["role"]),
+                        format_func=lambda r: ROLE_META.get(r, (r, r))[1],
+                    )
+                    eu_active = ec4.selectbox("Statut du compte", ["Actif", "Désactivé"], index=0 if bool(curr_obj.get("is_active", 1)) else 1)
+                    eu_pwd = ec5.text_input("Nouveau mot de passe (optionnel)", type="password", placeholder="Laisser vide")
+                    if st.form_submit_button("💾 Enregistrer les modifications", type="primary"):
+                        if not eu_name.strip():
+                            st.error("Le nom complet est obligatoire.")
+                        else:
+                            active_val = (1 if eu_active == "Actif" else 0) if backend_mode == "sqlite" else (eu_active == "Actif")
+                            if eu_pwd.strip():
+                                run_query(
+                                    "UPDATE users SET full_name = %s, organization = %s, role = %s, is_active = %s, password_hash = %s WHERE id = %s",
+                                    (eu_name.strip(), eu_org.strip() or "Association Green Sédhiou", eu_role, active_val, generate_password_hash(eu_pwd.strip()), uid_sel),
+                                    fetch=False,
+                                    commit=True,
+                                )
+                            else:
+                                run_query(
+                                    "UPDATE users SET full_name = %s, organization = %s, role = %s, is_active = %s WHERE id = %s",
+                                    (eu_name.strip(), eu_org.strip() or "Association Green Sédhiou", eu_role, active_val, uid_sel),
+                                    fetch=False,
+                                    commit=True,
+                                )
+                            pwd_note = " | Mot de passe modifié" if eu_pwd.strip() else ""
+                            log_audit_st(
+                                "MODIFICATION",
+                                "Utilisateur",
+                                uid_sel,
+                                curr_obj["username"],
+                                f"Rôle : {eu_role} | Statut : {eu_active}{pwd_note}",
+                            )
+                            st.success(f"Accès mis à jour pour `{curr_obj['username']}` ({ROLE_META.get(eu_role, (eu_role, eu_role))[1]}).")
+                            st.rerun()
 
         if not df_proj.empty:
             st.divider()

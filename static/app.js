@@ -1,6 +1,16 @@
 const USER = window.CURRENT_USER || {};
-const CAN_EDIT = USER.role === "admin" || USER.role === "equipe";
+const CAN_EDIT = ["admin", "resp_projet", "equipe"].includes(USER.role);
 const IS_ADMIN = USER.role === "admin";
+const ROLE_LABELS = {
+  admin: "Administrateur SIG (Accès total)",
+  coordinateur: "Coordinateur (Lecture seule)",
+  raf: "Responsable Admin et financier (Lecture seule)",
+  resp_programme: "Responsable programme (Lecture seule)",
+  resp_projet: "Responsable projet (Ajout sans suppression)",
+  equipe: "Équipe projet (Ajout sans suppression)",
+  partenaire: "Partenaire (Lecture seule)",
+};
+let usersCache = [];
 
 let budgetChart = null;
 let mangroveChart = null;
@@ -919,28 +929,87 @@ function openPrintableSummary() {
 }
 
 async function loadUsers() {
-  const res = await fetch("/api/users");
+  const res = await fetch("/api/users", { cache: "no-store" });
   if (!res.ok) return;
   const { users } = await res.json();
-  document.getElementById("usersTableBody").innerHTML = users
+  usersCache = users || [];
+  document.getElementById("usersTableBody").innerHTML = usersCache
     .map(
       (u) => `
-      <tr>
+      <tr class="hover:bg-slate-50">
         <td class="p-2.5 font-mono font-bold">${u.username}</td>
         <td class="p-2.5">${u.full_name}</td>
-        <td class="p-2.5 uppercase text-[11px] font-semibold">${u.role}</td>
+        <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[11px] font-semibold">${ROLE_LABELS[u.role] || u.role}</span></td>
         <td class="p-2.5">${u.organization || "—"}</td>
         <td class="p-2.5">${u.is_active ? '<span class="text-emerald-700 font-bold">Actif</span>' : '<span class="text-red-600">Désactivé</span>'}</td>
-        <td class="p-2.5 text-right">
+        <td class="p-2.5 text-right whitespace-nowrap space-x-1">
           ${
             u.username !== USER.username
-              ? `<button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-1 rounded border text-xs hover:bg-slate-100">${u.is_active ? "Désactiver" : "Activer"}</button>`
+              ? `<button onclick="openEditUserModal(${u.id})" class="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">✏️ Modifier accès</button>
+                 <button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-1 rounded border text-xs hover:bg-slate-100">${u.is_active ? "Désactiver" : "Activer"}</button>`
               : '<span class="text-slate-400">Session courante</span>'
           }
         </td>
       </tr>`
     )
     .join("");
+}
+
+function openEditUserModal(uid) {
+  const u = usersCache.find((x) => x.id === uid);
+  if (!u) return;
+  document.getElementById("euId").value = u.id;
+  document.getElementById("euSubtitle").textContent = `@${u.username}`;
+  document.getElementById("euFullname").value = u.full_name || "";
+  document.getElementById("euOrg").value = u.organization || "Association Green Sédhiou";
+  const roleSel = document.getElementById("euRole");
+  if (![...roleSel.options].some((o) => o.value === u.role)) {
+    const opt = document.createElement("option");
+    opt.value = u.role;
+    opt.textContent = ROLE_LABELS[u.role] || u.role;
+    roleSel.appendChild(opt);
+  }
+  roleSel.value = u.role;
+  document.getElementById("euActive").value = u.is_active ? "true" : "false";
+  document.getElementById("euPassword").value = "";
+  const modal = document.getElementById("editUserModal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+function closeEditUserModal() {
+  const modal = document.getElementById("editUserModal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+const editUserForm = document.getElementById("editUserForm");
+if (editUserForm) {
+  editUserForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uid = document.getElementById("euId").value;
+    const payload = {
+      full_name: document.getElementById("euFullname").value,
+      organization: document.getElementById("euOrg").value,
+      role: document.getElementById("euRole").value,
+      is_active: document.getElementById("euActive").value === "true",
+    };
+    const pwd = document.getElementById("euPassword").value;
+    if (pwd && pwd.trim()) payload.password = pwd;
+    const res = await fetch(`/api/users/${uid}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      alert(d.error || "Erreur lors de la modification");
+      return;
+    }
+    closeEditUserModal();
+    loadUsers();
+    loadAuditLogs();
+  });
 }
 
 async function toggleUserActive(uid, nextState) {
@@ -950,6 +1019,7 @@ async function toggleUserActive(uid, nextState) {
     body: JSON.stringify({ is_active: nextState }),
   });
   loadUsers();
+  loadAuditLogs();
 }
 
 const newUserForm = document.getElementById("newUserForm");

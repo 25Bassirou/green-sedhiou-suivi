@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(80) UNIQUE NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     password_hash TEXT NOT NULL,
-    role VARCHAR(30) NOT NULL CHECK (role IN ('admin', 'equipe', 'partenaire')),
+    role VARCHAR(30) NOT NULL CHECK (role IN ('admin', 'coordinateur', 'raf', 'resp_programme', 'resp_projet', 'equipe', 'partenaire')),
     organization VARCHAR(150) DEFAULT 'Association Green Sédhiou',
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -237,6 +237,10 @@ ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS nb_activites IN
 ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS annees_intervention TEXT;
 ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS projets_associes TEXT;
 ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS activites_menees TEXT;
+
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('admin', 'coordinateur', 'raf', 'resp_programme', 'resp_projet', 'equipe', 'partenaire'));
 """
 
 

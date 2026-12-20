@@ -22,6 +22,17 @@ app = Flask(__name__)
 app.config.from_object(Config)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
+VALID_ROLES = (
+    "admin",
+    "coordinateur",
+    "raf",
+    "resp_programme",
+    "resp_projet",
+    "equipe",
+    "partenaire",
+)
+EDIT_ROLES = ("admin", "resp_projet", "equipe")
+
 _BOOTSTRAPPED = False
 
 
@@ -429,7 +440,7 @@ def api_get_project(pid: int):
 
 
 @app.route("/api/projects", methods=["POST"])
-@roles_required("admin", "equipe")
+@roles_required(*EDIT_ROLES)
 def api_create_project():
     d = request.get_json(silent=True) or {}
     code = (d.get("code") or "").strip()
@@ -483,7 +494,7 @@ def api_create_project():
 
 
 @app.route("/api/projects/<int:pid>", methods=["PUT"])
-@roles_required("admin", "equipe")
+@roles_required(*EDIT_ROLES)
 def api_update_project(pid: int):
     d = request.get_json(silent=True) or {}
     planned = _to_float(d.get("budget_planned_fcfa"))
@@ -557,7 +568,7 @@ def api_delete_project(pid: int):
 
 
 @app.route("/api/projects/<int:pid>/activities", methods=["POST"])
-@roles_required("admin", "equipe")
+@roles_required(*EDIT_ROLES)
 def api_add_activity(pid: int):
     d = request.get_json(silent=True) or {}
     title = (d.get("title") or "").strip()
@@ -602,7 +613,7 @@ def api_delete_activity(aid: int):
 
 
 @app.route("/api/projects/<int:pid>/partners", methods=["POST"])
-@roles_required("admin", "equipe")
+@roles_required(*EDIT_ROLES)
 def api_add_partner(pid: int):
     d = request.get_json(silent=True) or {}
     name = (d.get("partner_name") or "").strip()
@@ -796,7 +807,7 @@ def api_sig_layer(layer_name: str):
 
 
 @app.route("/api/sig/zones", methods=["POST"])
-@roles_required("admin", "equipe")
+@roles_required(*EDIT_ROLES)
 def api_add_sig_zone():
     d = request.get_json(silent=True) or {}
     localite = (d.get("localite") or "").strip()
@@ -920,10 +931,10 @@ def api_create_user():
     username = (d.get("username") or "").strip()
     full_name = (d.get("full_name") or "").strip()
     password = d.get("password") or ""
-    role = d.get("role") or "partenaire"
+    role = d.get("role") or "resp_programme"
     if not username or not full_name or not password:
         return jsonify({"error": "Identifiant, nom complet et mot de passe requis"}), 400
-    if role not in ("admin", "equipe", "partenaire"):
+    if role not in VALID_ROLES:
         return jsonify({"error": "Rôle invalide"}), 400
 
     with db_cursor(dict_cursor=True, commit=True) as cur:
@@ -936,7 +947,7 @@ def api_create_user():
             VALUES (%s, %s, %s, %s, %s)
             RETURNING id, username, full_name, role, organization, is_active, created_at;
             """,
-            (username, full_name, generate_password_hash(password), role, d.get("organization") or "Association Green Sédhiou"),
+            (username, full_name, generate_password_hash(password), role, (d.get("organization") or "").strip() or "Association Green Sédhiou"),
         )
         u = serialize_row(cur.fetchone())
     log_audit("AJOUT", "Utilisateur", u["id"], f"{u['username']} ({u['role']})", u["full_name"])
@@ -947,22 +958,53 @@ def api_create_user():
 @roles_required("admin")
 def api_toggle_user(uid: int):
     d = request.get_json(silent=True) or {}
+    new_role = d.get("role")
+    if new_role is not None and new_role not in VALID_ROLES:
+        return jsonify({"error": "Rôle invalide"}), 400
+
+    actor = current_user() or {}
+    if uid == actor.get("id"):
+        if d.get("is_active") is False or (new_role is not None and new_role != "admin"):
+            return jsonify({"error": "Impossible de désactiver ou rétrograder votre propre compte administrateur"}), 400
+
+    new_name = d.get("full_name")
+    if new_name is not None:
+        new_name = new_name.strip()
+        if not new_name:
+            return jsonify({"error": "Le nom complet ne peut pas être vide"}), 400
+    new_org = d.get("organization")
+    if new_org is not None:
+        new_org = new_org.strip() or "Association Green Sédhiou"
+
+    new_pwd = (d.get("password") or "").strip()
+    pwd_hash = generate_password_hash(new_pwd) if new_pwd else None
+
     with db_cursor(dict_cursor=True, commit=True) as cur:
         cur.execute(
             """
             UPDATE users SET
                 is_active = COALESCE(%s, is_active),
-                role = COALESCE(%s, role)
+                role = COALESCE(%s, role),
+                full_name = COALESCE(%s, full_name),
+                organization = COALESCE(%s, organization),
+                password_hash = COALESCE(%s, password_hash)
             WHERE id = %s
             RETURNING id, username, full_name, role, organization, is_active;
             """,
-            (d.get("is_active"), d.get("role"), uid),
+            (d.get("is_active"), new_role, new_name, new_org, pwd_hash, uid),
         )
         u = cur.fetchone()
         if not u:
             return jsonify({"error": "Utilisateur introuvable"}), 404
     u_ser = serialize_row(u)
-    log_audit("MODIFICATION", "Utilisateur", uid, u_ser["username"], f"Actif : {u_ser['is_active']} | Rôle : {u_ser['role']}")
+    pwd_note = " | Mot de passe réinitialisé" if pwd_hash else ""
+    log_audit(
+        "MODIFICATION",
+        "Utilisateur",
+        uid,
+        u_ser["username"],
+        f"Rôle : {u_ser['role']} | Actif : {u_ser['is_active']}{pwd_note}",
+    )
     return jsonify({"user": u_ser})
 
 
