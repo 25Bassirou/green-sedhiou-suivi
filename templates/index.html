@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Green Sédhiou — Plateforme de Suivi des Projets & WebSIG</title>
+  <link rel="icon" type="image/jpeg" href="/static/logo_green_sedhiou.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,10 +24,8 @@
   <!-- Sidebar -->
   <aside class="w-full lg:w-64 bg-gradient-to-b from-emerald-950 to-emerald-900 text-emerald-50 flex flex-col shrink-0 shadow-xl">
     <div class="p-5 border-b border-emerald-800/70">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center font-extrabold text-emerald-300 text-lg">
-          GS
-        </div>
+      <div class="flex items-center gap-3">
+        <img src="/static/logo_green_sedhiou.jpg" alt="Logo Green Sédhiou" class="w-11 h-11 rounded-full object-cover border-2 border-emerald-300/60 bg-white shadow-md shrink-0" />
         <div>
           <div class="font-bold text-sm tracking-wide text-white">GREEN SÉDHIOU</div>
           <div class="text-[11px] text-emerald-300/80">Suivi Projets & WebSIG</div>
@@ -96,12 +95,15 @@
       <!-- TAB 1: DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel active space-y-6">
         <div class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-700 text-white p-6 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <span class="inline-block bg-white/15 border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2">
-              🌿 Association Green Sédhiou • Casamance
-            </span>
-            <h2 class="text-xl font-extrabold tracking-tight">Observatoire des Projets, Budgets &amp; Impact Climatique</h2>
-            <p class="text-xs text-emerald-100 mt-1">Consolidation 2022–2026 connectée en direct à PostgreSQL / PostGIS</p>
+          <div class="flex items-center gap-4">
+            <img src="/static/logo_green_sedhiou.jpg" alt="Green Sédhiou" class="w-14 h-14 rounded-full object-cover border-2 border-white/50 bg-white shadow-md hidden sm:block" />
+            <div>
+              <span class="inline-block bg-white/15 border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2">
+                Association Green Sédhiou • Casamance
+              </span>
+              <h2 class="text-xl font-extrabold tracking-tight">Observatoire des Projets, Budgets &amp; Impact Climatique</h2>
+              <p class="text-xs text-emerald-100 mt-1">Consolidation 2022–2026 connectée en direct à PostgreSQL / PostGIS</p>
+            </div>
           </div>
           <div class="flex gap-2.5 text-xs">
             <button onclick="switchTab('map')" class="bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 py-2 rounded-xl font-semibold transition">

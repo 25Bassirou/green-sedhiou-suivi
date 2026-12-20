@@ -524,18 +524,32 @@ if "auth_user" not in st.session_state:
     }
 
 with st.sidebar:
-    st.markdown(
-        """
-        <div class="gs-sb-brand">
-          <div class="gs-sb-logo">GS</div>
-          <div>
-            <div style="font-weight:800;font-size:15px;letter-spacing:0.03em;">GREEN SÉDHIOU</div>
-            <div style="font-size:11px;color:#a7f3d0;">Observatoire Projets & WebSIG</div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    logo_path = Path(BASE_DIR) / "static" / "logo_green_sedhiou.jpg"
+    if logo_path.exists():
+        col_l1, col_l2 = st.columns([1, 2.2])
+        col_l1.image(str(logo_path), width=64)
+        col_l2.markdown(
+            """
+            <div style="padding-top:6px;">
+              <div style="font-weight:800;font-size:15px;letter-spacing:0.03em;">GREEN SÉDHIOU</div>
+              <div style="font-size:11px;color:#a7f3d0;">Observatoire Projets & WebSIG</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="gs-sb-brand">
+              <div class="gs-sb-logo">GS</div>
+              <div>
+                <div style="font-weight:800;font-size:15px;letter-spacing:0.03em;">GREEN SÉDHIOU</div>
+                <div style="font-size:11px;color:#a7f3d0;">Observatoire Projets & WebSIG</div>
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     u = st.session_state.auth_user
     role_labels = {

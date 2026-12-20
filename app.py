@@ -12,11 +12,47 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 from config import Config
-from db import db_cursor, init_schema
+from db import db_cursor, get_connection, init_schema
 from exports import build_excel_workbook, build_projects_csv
+from import_vectors import import_all_vectors
+from seed_projects import seed_all
 
 app = Flask(__name__)
 app.config.from_object(Config)
+
+_BOOTSTRAPPED = False
+
+
+def ensure_bootstrapped():
+    global _BOOTSTRAPPED
+    if _BOOTSTRAPPED:
+        return
+    lock_conn = get_connection()
+    lock_conn.autocommit = True
+    try:
+        with lock_conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(987654321);")
+        init_schema()
+        import_all_vectors(force=False)
+        seed_all()
+        _BOOTSTRAPPED = True
+    finally:
+        try:
+            with lock_conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(987654321);")
+        finally:
+            lock_conn.close()
+
+
+@app.before_request
+def _auto_bootstrap():
+    if request.path != "/health":
+        ensure_bootstrapped()
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok"}), 200
 
 
 def _to_float(val):

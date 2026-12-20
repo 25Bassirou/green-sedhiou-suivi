@@ -20,12 +20,15 @@
       </button>
     </div>
 
-    <div class="border-b-2 border-emerald-700 pb-4 mb-6">
-      <div class="text-xs uppercase font-bold tracking-wider text-emerald-700">Association Green Sédhiou — Rapport Consolidé</div>
-      <h1 class="text-2xl font-bold text-slate-900 mt-1">
-        Bilan de Suivi des Projets (2022–2026) {% if year_filter and year_filter.isdigit() %}— Année {{ year_filter }}{% endif %}
-      </h1>
-      <p class="text-xs text-slate-500 mt-1">Données issues des rapports annuels et spécifiques stockées dans PostgreSQL / PostGIS (base green).</p>
+    <div class="border-b-2 border-emerald-700 pb-4 mb-6 flex items-center gap-4">
+      <img src="/static/logo_green_sedhiou.jpg" alt="Logo Green Sédhiou" class="w-16 h-16 rounded-full object-cover border border-emerald-600" />
+      <div>
+        <div class="text-xs uppercase font-bold tracking-wider text-emerald-700">Association Green Sédhiou — Rapport Consolidé</div>
+        <h1 class="text-2xl font-bold text-slate-900 mt-1">
+          Bilan de Suivi des Projets (2022–2026) {% if year_filter and year_filter.isdigit() %}— Année {{ year_filter }}{% endif %}
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">Données issues des rapports annuels et spécifiques stockées dans PostgreSQL / PostGIS.</p>
+      </div>
     </div>
 
     <h2 class="text-base font-bold text-emerald-900 mb-3">1. Bilans annuels officiels</h2>

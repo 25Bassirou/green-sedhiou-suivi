@@ -19,10 +19,13 @@
 
     <div class="border-b-2 border-emerald-700 pb-4 mb-6">
       <div class="flex justify-between items-start gap-4">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Green Sédhiou • Fiche Projet {{ project.year }}</span>
-          <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ project.title }}</h1>
-          <p class="text-xs text-slate-500 mt-1">Code : <strong>{{ project.code }}</strong> • Programme : {{ project.phase_or_program or '—' }} • Source : {{ project.source_report or '—' }}</p>
+        <div class="flex items-center gap-3.5">
+          <img src="/static/logo_green_sedhiou.jpg" alt="Logo Green Sédhiou" class="w-14 h-14 rounded-full object-cover border border-emerald-600" />
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Green Sédhiou • Fiche Projet {{ project.year }}</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ project.title }}</h1>
+            <p class="text-xs text-slate-500 mt-1">Code : <strong>{{ project.code }}</strong> • Programme : {{ project.phase_or_program or '—' }} • Source : {{ project.source_report or '—' }}</p>
+          </div>
         </div>
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">{{ project.status }}</span>
       </div>
