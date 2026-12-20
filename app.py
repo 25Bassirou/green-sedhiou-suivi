@@ -101,6 +101,27 @@ def current_user():
     }
 
 
+def log_audit(action: str, entity_type: str, entity_id=None, entity_label: str = None, details: str = None):
+    u = current_user() or {"username": "system", "full_name": "Système", "role": "system"}
+    with db_cursor(dict_cursor=False, commit=True) as cur:
+        cur.execute(
+            """
+            INSERT INTO audit_logs (username, full_name, user_role, action, entity_type, entity_id, entity_label, details)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
+            """,
+            (
+                u.get("username") or "inconnu",
+                u.get("full_name"),
+                u.get("role"),
+                action,
+                entity_type,
+                entity_id,
+                entity_label,
+                details,
+            ),
+        )
+
+
 def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -419,6 +440,7 @@ def api_create_project():
         )
         proj = serialize_row(cur.fetchone())
     sync_zone_activities_pg()
+    log_audit("AJOUT", "Projet", proj["id"], f"[{proj['year']}] {proj['code']} — {proj['title']}", f"Zones : {proj.get('zones_text') or '—'}")
     return jsonify({"project": proj}), 201
 
 
@@ -478,17 +500,21 @@ def api_update_project(pid: int):
         if not proj:
             return jsonify({"error": "Projet introuvable"}), 404
     sync_zone_activities_pg()
-    return jsonify({"project": serialize_row(proj)})
+    p_ser = serialize_row(proj)
+    log_audit("MODIFICATION", "Projet", pid, f"[{p_ser['year']}] {p_ser['code']} — {p_ser['title']}", f"Statut : {p_ser.get('status')} | Budget : {p_ser.get('budget_planned_fcfa')}")
+    return jsonify({"project": p_ser})
 
 
 @app.route("/api/projects/<int:pid>", methods=["DELETE"])
 @roles_required("admin")
 def api_delete_project(pid: int):
-    with db_cursor(dict_cursor=False, commit=True) as cur:
-        cur.execute("DELETE FROM projects WHERE id = %s RETURNING id;", (pid,))
-        if not cur.fetchone():
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("DELETE FROM projects WHERE id = %s RETURNING id, code, title, year;", (pid,))
+        deleted = cur.fetchone()
+        if not deleted:
             return jsonify({"error": "Projet introuvable"}), 404
     sync_zone_activities_pg()
+    log_audit("SUPPRESSION", "Projet", pid, f"[{deleted['year']}] {deleted['code']} — {deleted['title']}")
     return jsonify({"ok": True})
 
 
@@ -520,17 +546,20 @@ def api_add_activity(pid: int):
         )
         act = serialize_row(cur.fetchone())
     sync_zone_activities_pg()
+    log_audit("AJOUT", "Activité", act["id"], act["title"], f"Projet #{pid} | Localité : {act.get('locality') or '—'}")
     return jsonify({"activity": act}), 201
 
 
 @app.route("/api/activities/<int:aid>", methods=["DELETE"])
-@roles_required("admin", "equipe")
+@roles_required("admin")
 def api_delete_activity(aid: int):
-    with db_cursor(dict_cursor=False, commit=True) as cur:
-        cur.execute("DELETE FROM activities WHERE id = %s RETURNING id;", (aid,))
-        if not cur.fetchone():
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("DELETE FROM activities WHERE id = %s RETURNING id, title, project_id;", (aid,))
+        deleted = cur.fetchone()
+        if not deleted:
             return jsonify({"error": "Activité introuvable"}), 404
     sync_zone_activities_pg()
+    log_audit("SUPPRESSION", "Activité", aid, deleted["title"], f"Projet #{deleted['project_id']}")
     return jsonify({"ok": True})
 
 
@@ -550,16 +579,19 @@ def api_add_partner(pid: int):
             (pid, name, d.get("partner_type") or "Technique", _to_float(d.get("contribution_fcfa")), d.get("notes")),
         )
         part = serialize_row(cur.fetchone())
+    log_audit("AJOUT", "Partenaire", part["id"], part["partner_name"], f"Projet #{pid} | Type : {part['partner_type']}")
     return jsonify({"partner": part}), 201
 
 
 @app.route("/api/partners/<int:part_id>", methods=["DELETE"])
-@roles_required("admin", "equipe")
+@roles_required("admin")
 def api_delete_partner(part_id: int):
-    with db_cursor(dict_cursor=False, commit=True) as cur:
-        cur.execute("DELETE FROM project_partners WHERE id = %s RETURNING id;", (part_id,))
-        if not cur.fetchone():
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("DELETE FROM project_partners WHERE id = %s RETURNING id, partner_name, project_id;", (part_id,))
+        deleted = cur.fetchone()
+        if not deleted:
             return jsonify({"error": "Partenaire introuvable"}), 404
+    log_audit("SUPPRESSION", "Partenaire", part_id, deleted["partner_name"], f"Projet #{deleted['project_id']}")
     return jsonify({"ok": True})
 
 
@@ -778,16 +810,19 @@ def api_add_sig_zone():
             (zone["id"],),
         )
         enriched = serialize_row(cur.fetchone())
+    log_audit("AJOUT", "Zone SIG", zone["id"], localite, f"Commune : {cacrv} | Coords : {lat:.4f}, {lon:.4f}" + (f" | Activité : {activity_title}" if activity_title else ""))
     return jsonify({"zone": enriched}), 201
 
 
 @app.route("/api/sig/zones/<int:zid>", methods=["DELETE"])
 @roles_required("admin")
 def api_delete_sig_zone(zid: int):
-    with db_cursor(dict_cursor=False, commit=True) as cur:
-        cur.execute("DELETE FROM sig_zones_intervention_2026 WHERE id = %s RETURNING id;", (zid,))
-        if not cur.fetchone():
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("DELETE FROM sig_zones_intervention_2026 WHERE id = %s RETURNING id, localite;", (zid,))
+        deleted = cur.fetchone()
+        if not deleted:
             return jsonify({"error": "Zone introuvable"}), 404
+    log_audit("SUPPRESSION", "Zone SIG", zid, deleted["localite"])
     return jsonify({"ok": True})
 
 
@@ -860,6 +895,7 @@ def api_create_user():
             (username, full_name, generate_password_hash(password), role, d.get("organization") or "Association Green Sédhiou"),
         )
         u = serialize_row(cur.fetchone())
+    log_audit("AJOUT", "Utilisateur", u["id"], f"{u['username']} ({u['role']})", u["full_name"])
     return jsonify({"user": u}), 201
 
 
@@ -881,7 +917,39 @@ def api_toggle_user(uid: int):
         u = cur.fetchone()
         if not u:
             return jsonify({"error": "Utilisateur introuvable"}), 404
-    return jsonify({"user": serialize_row(u)})
+    u_ser = serialize_row(u)
+    log_audit("MODIFICATION", "Utilisateur", uid, u_ser["username"], f"Actif : {u_ser['is_active']} | Rôle : {u_ser['role']}")
+    return jsonify({"user": u_ser})
+
+
+@app.route("/api/audit-logs", methods=["GET"])
+@roles_required("admin")
+def api_audit_logs():
+    action = (request.args.get("action") or "").strip()
+    user_q = (request.args.get("user") or "").strip()
+    clauses = []
+    params = []
+    if action and action != "all":
+        clauses.append("action = %s")
+        params.append(action)
+    if user_q:
+        like = f"%{user_q}%"
+        clauses.append("(username ILIKE %s OR full_name ILIKE %s OR entity_label ILIKE %s OR details ILIKE %s)")
+        params.extend([like, like, like, like])
+    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    with db_cursor(dict_cursor=True) as cur:
+        cur.execute(
+            f"""
+            SELECT id, username, full_name, user_role, action, entity_type, entity_id, entity_label, details, created_at
+            FROM audit_logs
+            {where_sql}
+            ORDER BY id DESC
+            LIMIT 200;
+            """,
+            params,
+        )
+        rows = [serialize_row(r) for r in cur.fetchall()]
+    return jsonify({"logs": rows})
 
 
 if __name__ == "__main__":

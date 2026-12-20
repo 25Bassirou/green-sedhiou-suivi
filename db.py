@@ -120,6 +120,19 @@ CREATE TABLE IF NOT EXISTS annual_summaries (
     notes TEXT
 );
 
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(80) NOT NULL,
+    full_name VARCHAR(150),
+    user_role VARCHAR(30),
+    action VARCHAR(40) NOT NULL,
+    entity_type VARCHAR(60) NOT NULL,
+    entity_id INTEGER,
+    entity_label VARCHAR(255),
+    details TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS sig_limites_regionales (
     id SERIAL PRIMARY KEY,
     reg VARCHAR(120),

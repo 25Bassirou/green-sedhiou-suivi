@@ -386,6 +386,18 @@ def _init_sqlite_fallback():
             lon REAL NOT NULL,
             lat REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL,
+            full_name TEXT,
+            user_role TEXT,
+            action TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id INTEGER,
+            entity_label TEXT,
+            details TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
     if cur.execute("SELECT COUNT(*) FROM sig_zones_2026").fetchone()[0] == 0:
@@ -480,6 +492,28 @@ def run_query(sql: str, params=(), fetch=True, commit=False):
             return rows
         finally:
             conn.close()
+
+
+def log_audit_st(action: str, entity_type: str, entity_id=None, entity_label: str = None, details: str = None):
+    u = st.session_state.get("auth_user") or {"username": "system", "full_name": "Système", "role": "system"}
+    run_query(
+        """
+        INSERT INTO audit_logs (username, full_name, user_role, action, entity_type, entity_id, entity_label, details)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            u.get("username") or "inconnu",
+            u.get("full_name"),
+            u.get("role"),
+            action,
+            entity_type,
+            entity_id,
+            entity_label,
+            details,
+        ),
+        fetch=False,
+        commit=True,
+    )
 
 
 @st.cache_data(ttl=600)
@@ -1015,6 +1049,7 @@ with tab_map:
                                 )
                             if detect_backend() == "postgres":
                                 sync_zone_activities_pg()
+                            log_audit_st("AJOUT", "Zone SIG", None, az_loc.strip(), f"Commune : {cacrv_val} | {az_lat:.4f}, {az_lon:.4f}" + (f" | Act : {az_act.strip()}" if az_act.strip() else ""))
                             st.cache_data.clear()
                             st.success(f"Zone '{az_loc.strip()}' ajoutée !")
                             st.rerun()
@@ -1251,9 +1286,31 @@ with tab_proj:
                             )
                             if detect_backend() == "postgres":
                                 sync_zone_activities_pg()
+                            log_audit_st("AJOUT", "Activité", None, a_title.strip(), f"Projet #{pid} | Localité : {a_loc.strip() or '—'}")
                             st.cache_data.clear()
                             st.success("Activité ajoutée !")
                             st.rerun()
+
+            with st.expander("✏️ Modifier ce projet (statut / budget / zones)"):
+                with st.form(f"edit_proj_{pid}"):
+                    ep1, ep2 = st.columns(2)
+                    st_opts = ["En cours", "Clôturé", "Planifié"]
+                    ep_status = ep1.selectbox("Statut", st_opts, index=st_opts.index(proj["status"]) if proj["status"] in st_opts else 0)
+                    ep_bud = ep2.number_input("Budget prévu (FCFA)", value=float(proj["budget_planned_fcfa"] or 0), step=10000.0)
+                    ep_zones = st.text_input("Zones d'intervention", value=proj["zones_text"] or "")
+                    if st.form_submit_button("Enregistrer les modifications"):
+                        run_query(
+                            "UPDATE projects SET status = %s, budget_planned_fcfa = %s, zones_text = %s WHERE id = %s",
+                            (ep_status, ep_bud or None, ep_zones.strip(), pid),
+                            fetch=False,
+                            commit=True,
+                        )
+                        if detect_backend() == "postgres":
+                            sync_zone_activities_pg()
+                        log_audit_st("MODIFICATION", "Projet", pid, f"[{proj['year']}] {proj['code']}", f"Statut : {ep_status} | Budget : {ep_bud}")
+                        st.cache_data.clear()
+                        st.success("Projet mis à jour !")
+                        st.rerun()
 
     if can_edit:
         with st.expander("➕ Créer un nouveau projet"):
@@ -1282,6 +1339,7 @@ with tab_proj:
                         )
                         if detect_backend() == "postgres":
                             sync_zone_activities_pg()
+                        log_audit_st("AJOUT", "Projet", None, f"[{int(np_year)}] {np_code.strip()} — {np_title.strip()}", f"Zones : {np_zones.strip() or '—'}")
                         st.cache_data.clear()
                         st.success("Projet créé !")
                         st.rerun()
@@ -1343,12 +1401,35 @@ if is_admin and tab_admin is not None:
         st.markdown(
             """
             <div class="gs-card">
-              <h3 style="margin:0 0 4px 0;color:#064e3b;">⚙️ Espace Administration (Réservé au rôle Admin)</h3>
-              <p style="margin:0;font-size:13px;color:#475569;">Gérez les comptes utilisateurs, les rôles et les suppressions de projets.</p>
+              <h3 style="margin:0 0 4px 0;color:#064e3b;">⚙️ Espace Administration SIG (Réservé à l'Admin)</h3>
+              <p style="margin:0;font-size:13px;color:#475569;">Observez toutes les actions de l'équipe projet (ajouts, modifications), gérez les accès et effectuez les suppressions autorisées.</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+        st.subheader("🕵️ Journal d'audit des actions (Équipe projet & Admin)")
+        af1, af2 = st.columns([1, 2])
+        audit_act_f = af1.selectbox("Filtrer par action :", ["Toutes", "AJOUT", "MODIFICATION", "SUPPRESSION"])
+        audit_txt_f = af2.text_input("Filtrer par utilisateur ou élément...")
+        audit_rows = run_query("SELECT created_at, username, full_name, user_role, action, entity_type, entity_label, details FROM audit_logs ORDER BY id DESC LIMIT 200")
+        df_aud = pd.DataFrame(audit_rows)
+        if not df_aud.empty:
+            if audit_act_f != "Toutes":
+                df_aud = df_aud[df_aud["action"] == audit_act_f]
+            if audit_txt_f.strip():
+                aq = audit_txt_f.strip().lower()
+                df_aud = df_aud[
+                    df_aud["username"].fillna("").str.lower().str.contains(aq)
+                    | df_aud["full_name"].fillna("").str.lower().str.contains(aq)
+                    | df_aud["entity_label"].fillna("").str.lower().str.contains(aq)
+                    | df_aud["details"].fillna("").str.lower().str.contains(aq)
+                ]
+            st.dataframe(df_aud, use_container_width=True, hide_index=True)
+        else:
+            st.info("Aucune action enregistrée pour le moment.")
+
+        st.divider()
         users_list = run_query("SELECT id, username, full_name, role, organization, is_active FROM users ORDER BY id ASC")
         st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
         st.dataframe(pd.DataFrame(users_list), use_container_width=True, hide_index=True)
@@ -1374,6 +1455,7 @@ if is_admin and tab_admin is not None:
                                 fetch=False,
                                 commit=True,
                             )
+                            log_audit_st("AJOUT", "Utilisateur", None, f"{nu_user.strip()} ({nu_role})", nu_name.strip())
                             st.success(f"Accès créé pour `{nu_user.strip()}` ({nu_role}) !")
                             st.rerun()
 
@@ -1390,21 +1472,24 @@ if is_admin and tab_admin is not None:
             if st.button("Désactiver ce compte" if curr_active else "Réactiver ce compte"):
                 next_val = (0 if curr_active else 1) if backend_mode == "sqlite" else (not curr_active)
                 run_query("UPDATE users SET is_active = %s WHERE id = %s", (next_val, uid_sel), fetch=False, commit=True)
+                log_audit_st("MODIFICATION", "Utilisateur", uid_sel, curr_obj["username"], f"Actif : {not curr_active}")
                 st.success("Statut du compte mis à jour.")
                 st.rerun()
 
         if not df_proj.empty:
             st.divider()
-            st.subheader("🗑️ Supprimer un projet")
+            st.subheader("🗑️ Supprimer un projet (Admin uniquement)")
             del_choice = st.selectbox(
                 "Sélectionner le projet à supprimer :",
                 df_proj.apply(lambda r: f"{int(r['id'])} — [{r['year']}] {r['code']} ({r['title']})", axis=1).tolist(),
             )
             if st.button("Supprimer définitivement ce projet", type="secondary"):
                 del_id = int(del_choice.split(" — ")[0])
+                del_lbl = del_choice.split(" — ", 1)[1]
                 run_query("DELETE FROM projects WHERE id = %s", (del_id,), fetch=False, commit=True)
                 if detect_backend() == "postgres":
                     sync_zone_activities_pg()
+                log_audit_st("SUPPRESSION", "Projet", del_id, del_lbl)
                 st.cache_data.clear()
                 st.success("Projet supprimé.")
                 st.rerun()

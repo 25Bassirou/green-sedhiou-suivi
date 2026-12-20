@@ -48,6 +48,7 @@ function switchTab(tab) {
     loadPartners();
   } else if (tab === "exports" && IS_ADMIN) {
     loadUsers();
+    loadAuditLogs();
   }
 }
 
@@ -592,7 +593,7 @@ async function openDetailModal(pid) {
         <td class="p-2">${a.locality || a.commune || "—"}</td>
         <td class="p-2 text-right">${a.achieved_value ?? "—"} / ${a.target_value ?? "—"} ${a.unit || ""}</td>
         <td class="p-2 text-right">${a.participants_count ?? "—"}</td>
-        ${CAN_EDIT ? `<td class="p-2 text-right"><button onclick="deleteActivity(${a.id}, ${p.id})" class="text-red-600 hover:underline">Suppr.</button></td>` : ""}
+        ${IS_ADMIN ? `<td class="p-2 text-right"><button onclick="deleteActivity(${a.id}, ${p.id})" class="text-red-600 hover:underline">Suppr.</button></td>` : ""}
       </tr>`
     )
     .join("");
@@ -602,7 +603,7 @@ async function openDetailModal(pid) {
       (pt) => `
       <li class="flex justify-between items-center bg-slate-50 px-3 py-1.5 rounded border text-xs">
         <span><b>${pt.partner_name}</b> (${pt.partner_type})${pt.contribution_fcfa ? " — " + fmtMoney(pt.contribution_fcfa) : ""}</span>
-        ${CAN_EDIT ? `<button onclick="deletePartner(${pt.id}, ${p.id})" class="text-red-600 hover:underline ml-2">×</button>` : ""}
+        ${IS_ADMIN ? `<button onclick="deletePartner(${pt.id}, ${p.id})" class="text-red-600 hover:underline ml-2">×</button>` : ""}
       </li>`
     )
     .join("");
@@ -628,7 +629,7 @@ async function openDetailModal(pid) {
       <div class="overflow-x-auto border rounded-lg">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-100 text-slate-600">
-            <tr><th class="p-2">Activité</th><th class="p-2">Catégorie</th><th class="p-2">Localité</th><th class="p-2 text-right">Réalisation</th><th class="p-2 text-right">Participants</th>${CAN_EDIT ? "<th></th>" : ""}</tr>
+            <tr><th class="p-2">Activité</th><th class="p-2">Catégorie</th><th class="p-2">Localité</th><th class="p-2 text-right">Réalisation</th><th class="p-2 text-right">Participants</th>${IS_ADMIN ? "<th></th>" : ""}</tr>
           </thead>
           <tbody>${actRows || '<tr><td colspan="6" class="p-3 text-slate-400 text-center">Aucune activité</td></tr>'}</tbody>
         </table>
@@ -894,7 +895,41 @@ if (newUserForm) {
     }
     e.target.reset();
     loadUsers();
+    loadAuditLogs();
   });
+}
+
+async function loadAuditLogs() {
+  const tbody = document.getElementById("auditTableBody");
+  if (!tbody) return;
+  const action = document.getElementById("auditActionFilter")?.value || "all";
+  const userQ = document.getElementById("auditUserFilter")?.value || "";
+  const res = await fetch(`/api/audit-logs?action=${encodeURIComponent(action)}&user=${encodeURIComponent(userQ)}`);
+  if (!res.ok) return;
+  const { logs } = await res.json();
+  const badges = {
+    AJOUT: "bg-emerald-100 text-emerald-800",
+    MODIFICATION: "bg-amber-100 text-amber-800",
+    SUPPRESSION: "bg-red-100 text-red-800",
+  };
+  tbody.innerHTML = logs.length
+    ? logs
+        .map(
+          (l) => `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="p-2.5 whitespace-nowrap text-slate-500">${(l.created_at || "").replace("T", " ").slice(0, 19)}</td>
+            <td class="p-2.5">
+              <div class="font-bold text-slate-900">${l.full_name || l.username}</div>
+              <div class="text-[10px] text-slate-500">@${l.username} (${l.user_role || ""})</div>
+            </td>
+            <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badges[l.action] || "bg-slate-100"}">${l.action}</span></td>
+            <td class="p-2.5 font-semibold text-slate-700">${l.entity_type}</td>
+            <td class="p-2.5 font-medium text-slate-900">${l.entity_label || "—"}</td>
+            <td class="p-2.5 text-slate-600">${l.details || "—"}</td>
+          </tr>`
+        )
+        .join("")
+    : '<tr><td colspan="6" class="p-4 text-center text-slate-400">Aucune action enregistrée pour le moment.</td></tr>';
 }
 
 // Initial boot

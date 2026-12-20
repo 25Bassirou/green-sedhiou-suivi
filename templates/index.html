@@ -418,6 +418,41 @@
             <tbody id="usersTableBody" class="divide-y"></tbody>
           </table>
         </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">🕵️ Journal d'audit SIG &amp; Équipe projet</h3>
+              <p class="text-xs text-slate-500">Suivi en temps réel : qui ajoute, qui modifie, qui supprime (seul l'Admin peut supprimer des données).</p>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <select id="auditActionFilter" onchange="loadAuditLogs()" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white">
+                <option value="all">Toutes les actions</option>
+                <option value="AJOUT">AJOUT</option>
+                <option value="MODIFICATION">MODIFICATION</option>
+                <option value="SUPPRESSION">SUPPRESSION</option>
+              </select>
+              <input id="auditUserFilter" oninput="loadAuditLogs()" type="text" placeholder="Filtrer utilisateur ou élément..."
+                class="px-2.5 py-1.5 rounded-lg border text-xs w-48" />
+              <button onclick="loadAuditLogs()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">↻ Actualiser</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-emerald-900 text-white uppercase sticky top-0">
+                <tr>
+                  <th class="p-2.5">Date / Heure</th>
+                  <th class="p-2.5">Utilisateur</th>
+                  <th class="p-2.5 text-center">Action</th>
+                  <th class="p-2.5">Type</th>
+                  <th class="p-2.5">Élément concerné</th>
+                  <th class="p-2.5">Détails</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
         {% endif %}
       </section>
     </main>
@@ -599,6 +634,6 @@
   <script>
     window.CURRENT_USER = {{ user | tojson }};
   </script>
-  <script src="/static/app.js?v=20261220_5"></script>
+  <script src="/static/app.js?v=20261220_6"></script>
 </body>
 </html>
