@@ -498,6 +498,7 @@ def get_sig_geojson(layer_name: str):
                     WHERE reg.reg IN ('Sédhiou', 'Ziguinchor', 'Kolda') AND ST_Intersects(r.geom, reg.geom)
                 )
             """,
+            "zones_2025": "SELECT id, reg, dept, cav, ccrca, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2025 ORDER BY id ASC",
             "zones_2026": "SELECT id, region, departement, cav, cacrv, localite, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2026 ORDER BY id ASC",
         }
         rows = run_query(queries[layer_name])
@@ -531,6 +532,13 @@ def get_sig_geojson(layer_name: str):
         projs = run_query("SELECT id, code, title, year, zones_text, description FROM projects ORDER BY year DESC")
         acts = run_query("SELECT id, project_id, title, category, locality, commune, notes FROM activities ORDER BY id ASC")
         return {"type": "FeatureCollection", "features": enrich_geojson_points(feats, "zones_2026", projs, acts)}
+
+    if layer_name == "zones_2025":
+        fc = load_geojson_wgs84("Zones_interventions_2025.geojson")
+        projs = run_query("SELECT id, code, title, year, zones_text, description FROM projects ORDER BY year DESC")
+        acts = run_query("SELECT id, project_id, title, category, locality, commune, notes FROM activities ORDER BY id ASC")
+        fc["features"] = enrich_geojson_points(fc["features"], "zones_2025", projs, acts)
+        return fc
 
     mapping = {
         "limites_regionales": ("Limite_regionale.geojson", 8),
@@ -883,7 +891,16 @@ with tab_dash:
             )
             st.plotly_chart(fig_p, use_container_width=True)
 
-def build_site_popup_html(p: dict) -> str:
+def build_site_popup_html(p: dict, layer_type: str = "zones_2026") -> str:
+    is25 = layer_type == "zones_2025"
+    title_name = p.get("ccrca", "—") if is25 else p.get("localite", "—")
+    sub_admin = (
+        f"{p.get('cav', '—')} • Dépt : {p.get('dept', '—')} ({p.get('reg', '')})"
+        if is25
+        else f"{p.get('cacrv', '—')} • Dépt : {p.get('departement', '—')} ({p.get('region', '')})"
+    )
+    grad = "linear-gradient(135deg,#92400e,#d97706)" if is25 else "linear-gradient(135deg,#064e3b,#047857)"
+    badge = "Green Sédhiou • Point 2025" if is25 else "Green Sédhiou • Site 2026"
     projs = "".join(
         f'<span style="display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:6px;padding:2px 6px;font-size:10.5px;margin:2px 3px 0 0;">{pr}</span>'
         for pr in (p.get("projets_associes") or "Aucun projet associé").split(" | ")
@@ -894,10 +911,10 @@ def build_site_popup_html(p: dict) -> str:
     )
     return f"""
     <div style="width:320px;font-family:sans-serif;">
-      <div style="background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:10px 12px;border-radius:8px 8px 0 0;">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#a7f3d0;font-weight:700;">Green Sédhiou • Site SIG</div>
-        <div style="font-size:14px;font-weight:800;margin-top:2px;">📍 {p.get('localite', '—')}</div>
-        <div style="font-size:11px;color:#d1fae5;">{p.get('cacrv', '—')} • Dépt : {p.get('departement', '—')} ({p.get('region', '')})</div>
+      <div style="background:{grad};color:#fff;padding:10px 12px;border-radius:8px 8px 0 0;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#fef3c7;font-weight:700;">{badge}</div>
+        <div style="font-size:14px;font-weight:800;margin-top:2px;">📍 {title_name}</div>
+        <div style="font-size:11px;color:#fffbeb;">{sub_admin}</div>
       </div>
       <div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px;">
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:8px;">
@@ -930,8 +947,14 @@ with tab_map:
             unsafe_allow_html=True,
         )
         z26_feats = get_sig_geojson("zones_2026")["features"]
-        show_heat = st.checkbox("🔥 Carte de chaleur (densité 2026)", value=True)
-        show_z26 = st.checkbox(f"🟢 Sites d'intervention ({len(z26_feats)})", value=True)
+        z25_feats = get_sig_geojson("zones_2025")["features"]
+        show_heat = st.checkbox("🔥 Carte de chaleur (densité)", value=True)
+        heat_scope_label = st.selectbox(
+            "Source densité :",
+            ["Globale (2025 + 2026)", "2026 uniquement", "2025 uniquement"],
+        )
+        show_z26 = st.checkbox(f"🟢 Sites d'intervention 2026 ({len(z26_feats)})", value=True)
+        show_z25 = st.checkbox(f"🟠 Points d'intervention 2025 ({len(z25_feats)})", value=True)
         show_reg = st.checkbox("Limites régionales (optionnel)", value=False)
         show_dept = st.checkbox("Limites départementales (optionnel)", value=False)
         show_routes = st.checkbox("🛣️ Réseau routier Casamance", value=False)
@@ -1038,6 +1061,22 @@ with tab_map:
                 },
             ).add_to(m)
 
+        if show_z25:
+            for feat in z25_feats:
+                lon, lat = feat["geometry"]["coordinates"]
+                p = feat["properties"]
+                folium.CircleMarker(
+                    location=[lat, lon],
+                    radius=6,
+                    color="#78350f",
+                    weight=1.5,
+                    fill=True,
+                    fill_color="#f59e0b",
+                    fill_opacity=0.88,
+                    tooltip=f"🟠 2025 : {p.get('ccrca')} ({p.get('nb_activites', 0)} act.)",
+                    popup=folium.Popup(build_site_popup_html(p, "zones_2025"), max_width=360),
+                ).add_to(m)
+
         if show_z26:
             for feat in z26_feats:
                 lon, lat = feat["geometry"]["coordinates"]
@@ -1051,15 +1090,20 @@ with tab_map:
                     fill_color="#059669",
                     fill_opacity=0.95,
                     tooltip=f"📍 {p.get('localite')} ({p.get('nb_activites', 0)} act.)",
-                    popup=folium.Popup(build_site_popup_html(p), max_width=360),
+                    popup=folium.Popup(build_site_popup_html(p, "zones_2026"), max_width=360),
                 ).add_to(m)
 
         if show_heat:
-            hdata = compute_heatmap_points([], z26_feats, proj_rows, scope="2026")
+            scope_map = {
+                "Globale (2025 + 2026)": "all",
+                "2026 uniquement": "2026",
+                "2025 uniquement": "2025",
+            }
+            hdata = compute_heatmap_points(z25_feats, z26_feats, proj_rows, scope=scope_map[heat_scope_label])
             if hdata["points"]:
                 HeatMap(
                     hdata["points"],
-                    name="Carte de chaleur (densité 2026)",
+                    name="Carte de chaleur (densité)",
                     radius=28,
                     blur=20,
                     max_zoom=12,
@@ -1070,15 +1114,22 @@ with tab_map:
         st_folium(m, width=None, height=580, returned_objects=[])
 
     st.markdown("---")
-    st.subheader("📋 Table attributaire des points SIG (17 sites ↔ Projets & Activités)")
+    st.subheader("📋 Table attributaire des points SIG (Localités ↔ Projets & Activités)")
+    attr_choice = st.selectbox(
+        "Couche à inspecter :",
+        [f"Sites 2026 ({len(z26_feats)} points)", f"Points 2025 ({len(z25_feats)} points)"],
+    )
+    is_25_attr = "2025" in attr_choice
+    active_feats = z25_feats if is_25_attr else z26_feats
+    active_key = "zones_2025" if is_25_attr else "zones_2026"
     attr_rows = []
-    for f in z26_feats:
+    for f in active_feats:
         p = f["properties"]
         attr_rows.append(
             {
-                "Localité": p.get("localite"),
-                "Commune / CACRV": p.get("cacrv"),
-                "Département": p.get("departement"),
+                "Localité / Zone": p.get("ccrca") if is_25_attr else p.get("localite"),
+                "Commune / CAV": p.get("cav") if is_25_attr else p.get("cacrv"),
+                "Département": p.get("dept") if is_25_attr else p.get("departement"),
                 "Années": p.get("annees_intervention"),
                 "Nb Projets": p.get("nb_projets"),
                 "Nb Activités": p.get("nb_activites"),
@@ -1088,11 +1139,14 @@ with tab_map:
         )
     st.dataframe(pd.DataFrame(attr_rows), use_container_width=True, hide_index=True)
 
-    if z26_feats:
-        loc_names = [f["properties"].get("localite") for f in z26_feats]
+    if active_feats:
+        loc_names = [f["properties"].get("ccrca") if is_25_attr else f["properties"].get("localite") for f in active_feats]
         sel_loc = st.selectbox("🔍 Inspecter la fiche Popup complète d'une localité :", loc_names)
-        sel_props = next(f["properties"] for f in z26_feats if f["properties"].get("localite") == sel_loc)
-        st.markdown(build_site_popup_html(sel_props), unsafe_allow_html=True)
+        sel_props = next(
+            f["properties"] for f in active_feats
+            if (f["properties"].get("ccrca") if is_25_attr else f["properties"].get("localite")) == sel_loc
+        )
+        st.markdown(build_site_popup_html(sel_props, active_key), unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # TAB 3: PROJECTS & ACTIVITIES

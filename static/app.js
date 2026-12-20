@@ -232,15 +232,18 @@ async function initMap() {
   const [sum] = await Promise.all([
     fetch("/api/sig/summary").then((r) => r.json()),
     loadSigLayer("zones_2026", true),
+    loadSigLayer("zones_2025", true),
     reloadHeatmap(),
   ]);
   document.getElementById("cntZ26").textContent = sum.zones_2026_count;
+  document.getElementById("cntZ25").textContent = sum.zones_2025_count;
   renderSigAttrTable();
 }
 
 async function reloadHeatmap() {
   if (!mapInstance) return;
-  const res = await fetch("/api/sig/heatmap?scope=2026");
+  const scope = document.getElementById("heatmapScope") ? document.getElementById("heatmapScope").value : "all";
+  const res = await fetch(`/api/sig/heatmap?scope=${encodeURIComponent(scope)}`);
   const data = await res.json();
   if (heatLayer) {
     mapInstance.removeLayer(heatLayer);
@@ -270,7 +273,16 @@ function toggleHeatmap(visible) {
   else mapInstance.removeLayer(heatLayer);
 }
 
-function buildPointPopupHtml(p) {
+function buildPointPopupHtml(p, layerType = "zones_2026") {
+  const is25 = layerType === "zones_2025";
+  const titleName = is25 ? (p.ccrca || "—") : (p.localite || "—");
+  const subAdmin = is25
+    ? `${p.cav || "—"} • Dépt : ${p.dept || "—"} (${p.reg || ""})`
+    : `${p.cacrv || "—"} • Dépt : ${p.departement || "—"} (${p.region || ""})`;
+  const headerGrad = is25
+    ? "background:linear-gradient(135deg,#92400e,#d97706);"
+    : "background:linear-gradient(135deg,#064e3b,#047857);";
+  const badgeText = is25 ? "Green Sédhiou • Point 2025" : "Green Sédhiou • Site 2026";
   const projs = (p.projets_associes || "Aucun projet associé")
     .split(" | ")
     .map((pr) => `<span style="display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:6px;padding:2px 6px;font-size:10.5px;margin:2px 2px 0 0;">${pr}</span>`)
@@ -281,10 +293,10 @@ function buildPointPopupHtml(p) {
     .join("");
   return `
     <div style="width:320px;font-family:'Plus Jakarta Sans',sans-serif;">
-      <div style="background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:10px 12px;border-radius:8px 8px 0 0;">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#a7f3d0;font-weight:700;">Green Sédhiou • Site SIG</div>
-        <div style="font-size:14px;font-weight:800;margin-top:2px;">📍 ${p.localite || "—"}</div>
-        <div style="font-size:11px;color:#d1fae5;">${p.cacrv || "—"} • Dépt : ${p.departement || "—"} (${p.region || ""})</div>
+      <div style="${headerGrad}color:#fff;padding:10px 12px;border-radius:8px 8px 0 0;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:#fef3c7;font-weight:700;">${badgeText}</div>
+        <div style="font-size:14px;font-weight:800;margin-top:2px;">📍 ${titleName}</div>
+        <div style="font-size:11px;color:#fffbeb;">${subAdmin}</div>
       </div>
       <div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px;">
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:8px;">
@@ -315,7 +327,17 @@ async function loadSigLayer(name, addToMap = true) {
       pointToLayer: (_, latlng) =>
         L.circleMarker(latlng, { radius: 7.5, fillColor: "#059669", color: "#fff", weight: 2, fillOpacity: 0.94 }),
       onEachFeature: (f, l) => {
-        const html = buildPointPopupHtml(f.properties);
+        const html = buildPointPopupHtml(f.properties, "zones_2026");
+        l.bindPopup(html, { maxWidth: 350 });
+        l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
+      },
+    });
+  } else if (name === "zones_2025") {
+    layer = L.geoJSON(geojson, {
+      pointToLayer: (_, latlng) =>
+        L.circleMarker(latlng, { radius: 6, fillColor: "#f59e0b", color: "#78350f", weight: 1.5, fillOpacity: 0.88 }),
+      onEachFeature: (f, l) => {
+        const html = buildPointPopupHtml(f.properties, "zones_2025");
         l.bindPopup(html, { maxWidth: 350 });
         l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
       },
@@ -362,12 +384,12 @@ function zoomTo(target) {
   else if (target === "senegal") mapInstance.setView([14.4, -14.5], 7);
 }
 
-function openSitePopupByIndex(idx) {
-  const fc = sigGeoJsonCache["zones_2026"];
+function openSitePopupByIndex(layerName, idx) {
+  const fc = sigGeoJsonCache[layerName];
   if (!mapInstance || !fc || !fc.features[idx]) return;
   const feat = fc.features[idx];
   const [lon, lat] = feat.geometry.coordinates;
-  const html = buildPointPopupHtml(feat.properties);
+  const html = buildPointPopupHtml(feat.properties, layerName);
   document.getElementById("sigClickInfo").innerHTML = html;
   mapInstance.setView([lat, lon], 13);
   L.popup({ maxWidth: 350 }).setLatLng([lat, lon]).setContent(html).openOn(mapInstance);
@@ -375,8 +397,9 @@ function openSitePopupByIndex(idx) {
 }
 
 function renderSigAttrTable() {
+  const layerName = document.getElementById("attrLayerSelect")?.value || "zones_2026";
   const q = (document.getElementById("attrSearchInput")?.value || "").trim().toLowerCase();
-  const fc = sigGeoJsonCache["zones_2026"];
+  const fc = sigGeoJsonCache[layerName];
   const tbody = document.getElementById("sigAttrTableBody");
   if (!tbody || !fc || !fc.features) return;
 
@@ -385,20 +408,23 @@ function renderSigAttrTable() {
     .filter(({ f }) => {
       if (!q) return true;
       const p = f.properties || {};
-      const txt = `${p.localite || ""} ${p.cacrv || ""} ${p.departement || ""} ${p.activites_menees || ""} ${p.projets_associes || ""}`.toLowerCase();
+      const txt = `${p.localite || p.ccrca || ""} ${p.cacrv || p.cav || ""} ${p.departement || p.dept || ""} ${p.activites_menees || ""} ${p.projets_associes || ""}`.toLowerCase();
       return txt.includes(q);
     });
 
   tbody.innerHTML = rows
     .map(({ f, idx }) => {
       const p = f.properties || {};
-      const name = p.localite || "—";
-      const admin = `${p.cacrv || "—"} (${p.departement || ""})`;
+      const name = p.localite || p.ccrca || "—";
+      const admin = layerName === "zones_2026" ? `${p.cacrv || "—"} (${p.departement || ""})` : `${p.cav || "—"} (${p.dept || ""})`;
       const actsArr = (p.activites_menees || "—").split(" | ");
       const actsPreview = actsArr.slice(0, 3).map((x) => `• ${x}`).join("<br>");
       const extraCount = actsArr.length > 3 ? `<div class="text-[10px] text-emerald-700 font-semibold mt-1">+ ${actsArr.length - 3} autre(s) activité(s) dans le popup</div>` : "";
+      const delBtn = (layerName === "zones_2026" && IS_ADMIN)
+        ? `<button onclick="event.stopPropagation(); deleteSigZone(${p.id})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold">×</button>`
+        : "";
       return `
-        <tr onclick="openSitePopupByIndex(${idx})" class="hover:bg-emerald-50/50 cursor-pointer align-top transition">
+        <tr onclick="openSitePopupByIndex('${layerName}', ${idx})" class="hover:bg-emerald-50/50 cursor-pointer align-top transition">
           <td class="p-2.5 font-bold text-slate-900">${name}</td>
           <td class="p-2.5 text-slate-600">${admin}</td>
           <td class="p-2.5 text-center whitespace-nowrap">${p.annees_intervention || "—"}</td>
@@ -406,11 +432,11 @@ function renderSigAttrTable() {
           <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold">${p.nb_activites || 0}</span></td>
           <td class="p-2.5 text-slate-700 max-w-md">${actsPreview}${extraCount}</td>
           <td class="p-2.5 text-center whitespace-nowrap space-x-1">
-            <button onclick="event.stopPropagation(); openSitePopupByIndex(${idx})"
+            <button onclick="event.stopPropagation(); openSitePopupByIndex('${layerName}', ${idx})"
               class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm">
               📍 Popup
             </button>
-            ${IS_ADMIN ? `<button onclick="event.stopPropagation(); deleteSigZone(${p.id})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold">×</button>` : ""}
+            ${delBtn}
           </td>
         </tr>`;
     })
@@ -483,7 +509,7 @@ document.getElementById("addZoneForm")?.addEventListener("submit", async (e) => 
   document.getElementById("cntZ26").textContent = sum.zones_2026_count;
   renderSigAttrTable();
   const idx = (sigGeoJsonCache["zones_2026"]?.features || []).length - 1;
-  if (idx >= 0) openSitePopupByIndex(idx);
+  if (idx >= 0) openSitePopupByIndex("zones_2026", idx);
 });
 
 async function deleteSigZone(zid) {
