@@ -366,8 +366,27 @@ def _init_sqlite_fallback():
             contribution_fcfa REAL,
             notes TEXT
         );
+        CREATE TABLE IF NOT EXISTS sig_zones_2026 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            region TEXT,
+            departement TEXT,
+            cav TEXT,
+            cacrv TEXT,
+            localite TEXT NOT NULL,
+            lon REAL NOT NULL,
+            lat REAL NOT NULL
+        );
         """
     )
+    if cur.execute("SELECT COUNT(*) FROM sig_zones_2026").fetchone()[0] == 0:
+        fc26 = load_geojson_wgs84("Zones_interventions_2026.geojson")
+        for feat in fc26["features"]:
+            p = feat["properties"]
+            lon, lat = feat["geometry"]["coordinates"]
+            cur.execute(
+                "INSERT INTO sig_zones_2026 (region, departement, cav, cacrv, localite, lon, lat) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (p.get("region"), p.get("departement"), p.get("cav"), p.get("cacrv"), p.get("localite"), lon, lat),
+            )
     if cur.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         for u, fn, pwd, role, org in USERS_SEED:
             cur.execute(
@@ -455,19 +474,17 @@ def get_sig_geojson(layer_name: str):
     if backend == "postgres":
         import json
         queries = {
-            "limites_regionales": "SELECT id, reg, cod_reg, nom_reg, ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.004))::text AS g FROM sig_limites_regionales",
-            "limites_departementales": "SELECT id, reg, dept, ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.003))::text AS g FROM sig_limites_departementales",
+            "limites_regionales": "SELECT id, reg, cod_reg, nom_reg, ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.012))::text AS g FROM sig_limites_regionales",
+            "limites_departementales": "SELECT id, reg, dept, ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.009))::text AS g FROM sig_limites_departementales",
             "routes": """
-                SELECT r.id, r.nom, r.class_dtgc, r.revet, ST_AsGeoJSON(ST_SimplifyPreserveTopology(r.geom, 0.002))::text AS g
+                SELECT r.id, r.nom, r.class_dtgc, r.revet, ST_AsGeoJSON(ST_SimplifyPreserveTopology(r.geom, 0.004))::text AS g
                 FROM sig_routes r
                 WHERE EXISTS (
                     SELECT 1 FROM sig_limites_regionales reg
                     WHERE reg.reg IN ('Sédhiou', 'Ziguinchor', 'Kolda') AND ST_Intersects(r.geom, reg.geom)
                 )
             """,
-            "zones_2025": "SELECT id, reg, dept, cav, ccrca, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2025 ORDER BY id ASC",
             "zones_2026": "SELECT id, region, departement, cav, cacrv, localite, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2026 ORDER BY id ASC",
-            "zone_bouno": "SELECT id, feature_id, surface_ha, ROUND((ST_Area(geom::geography)/10000.0)::numeric, 2) AS area_postgis_ha, ST_AsGeoJSON(geom)::text AS g FROM sig_zone_bouno",
         }
         rows = run_query(queries[layer_name])
         feats = []
@@ -480,20 +497,34 @@ def get_sig_geojson(layer_name: str):
                 feats.append({"type": "Feature", "geometry": json.loads(g), "properties": r})
         return {"type": "FeatureCollection", "features": feats}
 
-    mapping = {
-        "limites_regionales": "Limite_regionale.geojson",
-        "limites_departementales": "Limite_departementale.geojson",
-        "routes": "Routes.geojson",
-        "zones_2025": "Zones_interventions_2025.geojson",
-        "zones_2026": "Zones_interventions_2026.geojson",
-        "zone_bouno": "Zone_Bouno.geojson",
-    }
-    fc = load_geojson_wgs84(mapping[layer_name])
-    if layer_name in ("zones_2025", "zones_2026"):
+    if layer_name == "zones_2026":
+        rows = run_query("SELECT id, region, departement, cav, cacrv, localite, lon, lat FROM sig_zones_2026 ORDER BY id ASC")
+        feats = [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+                "properties": {
+                    "id": r["id"],
+                    "region": r["region"],
+                    "departement": r["departement"],
+                    "cav": r["cav"],
+                    "cacrv": r["cacrv"],
+                    "localite": r["localite"],
+                },
+            }
+            for r in rows
+        ]
         projs = run_query("SELECT id, code, title, year, zones_text, description FROM projects ORDER BY year DESC")
         acts = run_query("SELECT id, project_id, title, category, locality, commune, notes FROM activities ORDER BY id ASC")
-        fc["features"] = enrich_geojson_points(fc["features"], layer_name, projs, acts)
-    return fc
+        return {"type": "FeatureCollection", "features": enrich_geojson_points(feats, "zones_2026", projs, acts)}
+
+    mapping = {
+        "limites_regionales": ("Limite_regionale.geojson", 8),
+        "limites_departementales": ("Limite_departementale.geojson", 8),
+        "routes": ("Routes.geojson", 5),
+    }
+    fname, stride = mapping[layer_name]
+    return load_geojson_wgs84(fname, simplify_stride=stride)
 
 
 def fmt_fcfa(v) -> str:
@@ -863,10 +894,11 @@ with tab_map:
             """,
             unsafe_allow_html=True,
         )
+        z26_feats = get_sig_geojson("zones_2026")["features"]
         show_heat = st.checkbox("🔥 Carte de chaleur (densité 2026)", value=True)
-        show_z26 = st.checkbox("🟢 Sites d'intervention (17)", value=True)
-        show_dept = st.checkbox("Limites départementales", value=True)
-        show_reg = st.checkbox("Limites régionales", value=True)
+        show_z26 = st.checkbox(f"🟢 Sites d'intervention ({len(z26_feats)})", value=True)
+        show_reg = st.checkbox("Limites régionales (optionnel)", value=False)
+        show_dept = st.checkbox("Limites départementales (optionnel)", value=False)
         show_routes = st.checkbox("🛣️ Réseau routier Casamance", value=False)
         st.markdown("---")
         focus_zone = st.radio(
@@ -874,6 +906,60 @@ with tab_map:
             ["Région de Sédhiou", "Commune de Diendé", "Goudomp / Djibanar", "Sénégal complet"],
             index=0,
         )
+
+        if can_edit:
+            st.markdown("---")
+            with st.expander("➕ Ajouter une zone d'intervention"):
+                with st.form("add_zone_st_form"):
+                    az_loc = st.text_input("Localité / Site *")
+                    az_cacrv = st.text_input("Commune / CACRV")
+                    az_dept = st.text_input("Département", value="SEDHIOU")
+                    az_reg = st.text_input("Région", value="SEDHIOU")
+                    az_lat = st.number_input("Latitude (WGS84) *", value=12.708000, format="%.6f")
+                    az_lon = st.number_input("Longitude (WGS84) *", value=-15.556000, format="%.6f")
+                    proj_opts = ["— Liaison automatique par nom —"] + [
+                        f"{int(r['id'])} — [{r['year']}] {r['code']}" for r in proj_rows
+                    ]
+                    az_proj = st.selectbox("Projet associé (optionnel)", proj_opts)
+                    az_act = st.text_input("Activité menée (optionnel)")
+                    if st.form_submit_button("Enregistrer la zone", use_container_width=True):
+                        if az_loc.strip():
+                            cacrv_val = az_cacrv.strip() or az_loc.strip()
+                            if detect_backend() == "postgres":
+                                run_query(
+                                    """
+                                    INSERT INTO sig_zones_intervention_2026 (region, departement, cav, cacrv, localite, x_coord, y_coord, geom)
+                                    VALUES (
+                                        %s, %s, %s, %s, %s,
+                                        ST_X(ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32628)),
+                                        ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32628)),
+                                        ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                                    )
+                                    """,
+                                    (az_reg.strip(), az_dept.strip(), cacrv_val, cacrv_val, az_loc.strip(), az_lon, az_lat, az_lon, az_lat, az_lon, az_lat),
+                                    fetch=False,
+                                    commit=True,
+                                )
+                            else:
+                                run_query(
+                                    "INSERT INTO sig_zones_2026 (region, departement, cav, cacrv, localite, lon, lat) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                                    (az_reg.strip(), az_dept.strip(), cacrv_val, cacrv_val, az_loc.strip(), az_lon, az_lat),
+                                    fetch=False,
+                                    commit=True,
+                                )
+                            if az_act.strip() and az_proj != "— Liaison automatique par nom —":
+                                pid_sel = int(az_proj.split(" — ")[0])
+                                run_query(
+                                    "INSERT INTO activities (project_id, title, category, locality, commune) VALUES (%s, %s, %s, %s, %s)",
+                                    (pid_sel, az_act.strip(), "Reboisement Mangrove", az_loc.strip(), cacrv_val),
+                                    fetch=False,
+                                    commit=True,
+                                )
+                            if detect_backend() == "postgres":
+                                sync_zone_activities_pg()
+                            st.cache_data.clear()
+                            st.success(f"Zone '{az_loc.strip()}' ajoutée !")
+                            st.rerun()
 
     with col_map:
         centers = {
@@ -917,7 +1003,6 @@ with tab_map:
                 },
             ).add_to(m)
 
-        z26_feats = get_sig_geojson("zones_2026")["features"]
         if show_z26:
             for feat in z26_feats:
                 lon, lat = feat["geometry"]["coordinates"]

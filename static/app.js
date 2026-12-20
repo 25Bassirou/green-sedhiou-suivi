@@ -9,6 +9,7 @@ const sigLayers = {};
 const sigGeoJsonCache = {};
 let heatLayer = null;
 let heatEnabled = true;
+let mapPickMode = false;
 let allPartnersCache = [];
 
 const fmtNum = (n) => {
@@ -207,7 +208,7 @@ async function initMap() {
   if (mapInstance) return;
   mapInstance = L.map("sigMap").setView([12.71, -15.55], 9);
 
-  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     maxZoom: 19,
   }).addTo(mapInstance);
@@ -219,16 +220,21 @@ async function initMap() {
 
   L.control.layers({ "OpenStreetMap (OSM)": osm, "Satellite (Esri)": sat }, {}).addTo(mapInstance);
 
-  const sumRes = await fetch("/api/sig/summary");
-  const sum = await sumRes.json();
-  document.getElementById("cntZ26").textContent = sum.zones_2026_count;
+  mapInstance.on("click", (e) => {
+    if (!mapPickMode) return;
+    mapPickMode = false;
+    const btn = document.getElementById("btnPickMap");
+    if (btn) btn.textContent = "📍 Pointer sur la carte OSM";
+    mapInstance.getContainer().style.cursor = "";
+    openAddZoneModal(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6));
+  });
 
-  await Promise.all([
-    loadSigLayer("limites_regionales", true),
-    loadSigLayer("limites_departementales", true),
+  const [sum] = await Promise.all([
+    fetch("/api/sig/summary").then((r) => r.json()),
     loadSigLayer("zones_2026", true),
     reloadHeatmap(),
   ]);
+  document.getElementById("cntZ26").textContent = sum.zones_2026_count;
   renderSigAttrTable();
 }
 
@@ -399,15 +405,100 @@ function renderSigAttrTable() {
           <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">${p.nb_projets || 0}</span></td>
           <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold">${p.nb_activites || 0}</span></td>
           <td class="p-2.5 text-slate-700 max-w-md">${actsPreview}${extraCount}</td>
-          <td class="p-2.5 text-center">
+          <td class="p-2.5 text-center whitespace-nowrap space-x-1">
             <button onclick="event.stopPropagation(); openSitePopupByIndex(${idx})"
               class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm">
               📍 Popup
             </button>
+            ${IS_ADMIN ? `<button onclick="event.stopPropagation(); deleteSigZone(${p.id})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold">×</button>` : ""}
           </td>
         </tr>`;
     })
     .join("");
+}
+
+function startMapPickMode() {
+  if (!mapInstance) return;
+  mapPickMode = !mapPickMode;
+  const btn = document.getElementById("btnPickMap");
+  if (mapPickMode) {
+    if (btn) btn.textContent = "🖱️ Cliquez sur la carte...";
+    mapInstance.getContainer().style.cursor = "crosshair";
+  } else {
+    if (btn) btn.textContent = "📍 Pointer sur la carte OSM";
+    mapInstance.getContainer().style.cursor = "";
+  }
+}
+
+async function openAddZoneModal(lat = "12.708000", lon = "-15.556000") {
+  document.getElementById("addZoneForm").reset();
+  document.getElementById("azDept").value = "SEDHIOU";
+  document.getElementById("azRegion").value = "SEDHIOU";
+  document.getElementById("azLat").value = lat;
+  document.getElementById("azLon").value = lon;
+
+  const sel = document.getElementById("azProjectId");
+  const res = await fetch("/api/projects");
+  const data = await res.json();
+  sel.innerHTML =
+    '<option value="">— Aucun projet spécifique (liaison auto par nom) —</option>' +
+    (data.projects || []).map((p) => `<option value="${p.id}">[${p.year}] ${p.code} — ${p.title}</option>`).join("");
+  document.getElementById("modalAddZone").classList.remove("hidden");
+}
+
+function closeAddZoneModal() {
+  document.getElementById("modalAddZone").classList.add("hidden");
+}
+
+document.getElementById("addZoneForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    localite: document.getElementById("azLocalite").value,
+    cacrv: document.getElementById("azCacrv").value,
+    departement: document.getElementById("azDept").value,
+    region: document.getElementById("azRegion").value,
+    latitude: document.getElementById("azLat").value,
+    longitude: document.getElementById("azLon").value,
+    project_id: document.getElementById("azProjectId").value,
+    activity_title: document.getElementById("azActTitle").value,
+  };
+  const res = await fetch("/api/sig/zones", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  if (!res.ok) {
+    alert(d.error || "Erreur lors de l'ajout de la zone");
+    return;
+  }
+  closeAddZoneModal();
+  if (sigLayers["zones_2026"]) {
+    mapInstance.removeLayer(sigLayers["zones_2026"]);
+    delete sigLayers["zones_2026"];
+  }
+  await Promise.all([loadSigLayer("zones_2026", true), reloadHeatmap()]);
+  const sumRes = await fetch("/api/sig/summary");
+  const sum = await sumRes.json();
+  document.getElementById("cntZ26").textContent = sum.zones_2026_count;
+  renderSigAttrTable();
+  const idx = (sigGeoJsonCache["zones_2026"]?.features || []).length - 1;
+  if (idx >= 0) openSitePopupByIndex(idx);
+});
+
+async function deleteSigZone(zid) {
+  if (!confirm("Supprimer ce site d'intervention de la carte ?")) return;
+  const res = await fetch(`/api/sig/zones/${zid}`, { method: "DELETE" });
+  if (!res.ok) return;
+  if (sigLayers["zones_2026"]) {
+    mapInstance.removeLayer(sigLayers["zones_2026"]);
+    delete sigLayers["zones_2026"];
+  }
+  await Promise.all([loadSigLayer("zones_2026", true), reloadHeatmap()]);
+  const sumRes = await fetch("/api/sig/summary");
+  const sum = await sumRes.json();
+  document.getElementById("cntZ26").textContent = sum.zones_2026_count;
+  renderSigAttrTable();
 }
 
 // ---------------------------------------------------------------------------

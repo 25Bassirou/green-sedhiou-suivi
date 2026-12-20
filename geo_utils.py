@@ -51,15 +51,23 @@ def utm28n_to_wgs84(easting: float, northing: float):
     return round(math.degrees(lon), 6), round(math.degrees(lat), 6)
 
 
-def _reproject_coords(coords):
+def _reproject_coords(coords, stride: int = 1):
     if not coords:
         return coords
     if isinstance(coords[0], (int, float)):
         return list(utm28n_to_wgs84(coords[0], coords[1]))
-    return [_reproject_coords(c) for c in coords]
+    # If this is a coordinate ring/linestring (list of [x, y] pairs) and stride > 1, decimate vertices cleanly
+    if stride > 1 and isinstance(coords[0], list) and coords[0] and isinstance(coords[0][0], (int, float)):
+        sampled = coords[::stride]
+        if sampled[-1] != coords[-1]:
+            sampled.append(coords[-1])
+        if len(sampled) < 4 and len(coords) >= 4:
+            sampled = coords
+        return [_reproject_coords(c, 1) for c in sampled]
+    return [_reproject_coords(c, stride) for c in coords]
 
 
-def load_geojson_wgs84(filename: str) -> dict:
+def load_geojson_wgs84(filename: str, simplify_stride: int = 1) -> dict:
     path = Path(DATA_DIR) / filename
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -75,7 +83,7 @@ def load_geojson_wgs84(filename: str) -> dict:
                 "properties": props,
                 "geometry": {
                     "type": geom["type"],
-                    "coordinates": _reproject_coords(geom["coordinates"]),
+                    "coordinates": _reproject_coords(geom["coordinates"], stride=simplify_stride),
                 },
             }
         )

@@ -189,14 +189,14 @@
                   <span>Sites d'intervention (<span id="cntZ26">—</span>)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked onchange="toggleSigLayer('limites_departementales', this.checked)" class="accent-slate-700" />
-                  <span class="w-3 h-0.5 bg-slate-500 inline-block"></span>
-                  <span>Limites départementales</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked onchange="toggleSigLayer('limites_regionales', this.checked)" class="accent-emerald-900" />
+                  <input type="checkbox" onchange="toggleSigLayer('limites_regionales', this.checked)" class="accent-emerald-900" />
                   <span class="w-3 h-0.5 bg-emerald-900 inline-block"></span>
                   <span>Limites régionales</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" onchange="toggleSigLayer('limites_departementales', this.checked)" class="accent-slate-700" />
+                  <span class="w-3 h-0.5 bg-slate-500 inline-block"></span>
+                  <span>Limites départementales</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" onchange="toggleSigLayer('routes', this.checked)" class="accent-orange-600" />
@@ -204,6 +204,18 @@
                   <span>Routes Casamance (PostGIS)</span>
                 </label>
               </div>
+              {% if user.role in ('admin', 'equipe') %}
+              <div class="mt-3 pt-3 border-t border-slate-200 space-y-1.5">
+                <button onclick="openAddZoneModal()"
+                  class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-1.5 px-2.5 rounded-lg text-xs font-semibold transition shadow-sm">
+                  ➕ Ajouter une zone d'intervention
+                </button>
+                <button id="btnPickMap" onclick="startMapPickMode()"
+                  class="w-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition">
+                  📍 Pointer sur la carte OSM
+                </button>
+              </div>
+              {% endif %}
             </div>
 
             <div class="pt-3 border-t border-slate-200 space-y-2">
@@ -512,6 +524,59 @@
         <div class="flex justify-end gap-2 pt-3 border-t">
           <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-lg border text-slate-600">Annuler</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD INTERVENTION ZONE -->
+  <div id="modalAddZone" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-emerald-900 text-white flex justify-between items-center">
+        <h2 class="text-base font-bold">📍 Ajouter une zone d'intervention (PostGIS)</h2>
+        <button onclick="closeAddZoneModal()" class="text-emerald-200 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <form id="addZoneForm" class="p-6 space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Localité / Site *</label>
+            <input id="azLocalite" required class="w-full px-3 py-2 border rounded-lg" placeholder="ex: Marsassoum" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Commune / CACRV</label>
+            <input id="azCacrv" class="w-full px-3 py-2 border rounded-lg" placeholder="ex: Marsassoum" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Département</label>
+            <input id="azDept" value="SEDHIOU" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Région</label>
+            <input id="azRegion" value="SEDHIOU" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Latitude (WGS84) *</label>
+            <input id="azLat" type="number" step="0.000001" required class="w-full px-3 py-2 border rounded-lg" placeholder="12.708000" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Longitude (WGS84) *</label>
+            <input id="azLon" type="number" step="0.000001" required class="w-full px-3 py-2 border rounded-lg" placeholder="-15.556000" />
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-200 space-y-2">
+          <div class="font-semibold text-slate-600">Lier immédiatement une activité (optionnel) :</div>
+          <select id="azProjectId" class="w-full px-3 py-2 border rounded-lg bg-white">
+            <option value="">— Aucun projet spécifique (liaison auto par nom) —</option>
+          </select>
+          <input id="azActTitle" class="w-full px-3 py-2 border rounded-lg" placeholder="Intitulé de l'activité menée dans cette zone..." />
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAddZoneModal()" class="px-4 py-2 rounded-lg border text-slate-600">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Enregistrer sur la carte</button>
         </div>
       </form>
     </div>

@@ -644,7 +644,7 @@ def api_sig_layer(layer_name: str):
         fc = _fetch_geojson(
             """
             SELECT id, reg, cod_reg, nom_reg, sup_reg,
-                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.004))::json AS geojson
+                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.012))::json AS geojson
             FROM sig_limites_regionales;
             """
         )
@@ -652,7 +652,7 @@ def api_sig_layer(layer_name: str):
         fc = _fetch_geojson(
             """
             SELECT id, reg, dept, cod_reg, cod_dept, sup_dept,
-                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.003))::json AS geojson
+                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.009))::json AS geojson
             FROM sig_limites_departementales;
             """
         )
@@ -716,6 +716,78 @@ def api_sig_layer(layer_name: str):
         return jsonify({"error": "Couche vectorielle inconnue"}), 404
 
     return jsonify(fc)
+
+
+@app.route("/api/sig/zones", methods=["POST"])
+@roles_required("admin", "equipe")
+def api_add_sig_zone():
+    d = request.get_json(silent=True) or {}
+    localite = (d.get("localite") or "").strip()
+    lat = _to_float(d.get("latitude"))
+    lon = _to_float(d.get("longitude"))
+    if not localite or lat is None or lon is None:
+        return jsonify({"error": "Localité, latitude et longitude sont obligatoires"}), 400
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify({"error": "Coordonnées géographiques invalides"}), 400
+
+    region = (d.get("region") or "SEDHIOU").strip()
+    departement = (d.get("departement") or "SEDHIOU").strip()
+    cacrv = (d.get("cacrv") or localite).strip()
+    cav = (d.get("cav") or cacrv).strip()
+    project_id = _to_int(d.get("project_id"))
+    activity_title = (d.get("activity_title") or "").strip()
+
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute(
+            """
+            INSERT INTO sig_zones_intervention_2026 (
+                region, departement, cav, cacrv, localite, x_coord, y_coord, geom
+            )
+            VALUES (
+                %s, %s, %s, %s, %s,
+                ST_X(ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32628)),
+                ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32628)),
+                ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+            )
+            RETURNING id, region, departement, cav, cacrv, localite,
+                      ST_AsGeoJSON(geom)::json AS geojson;
+            """,
+            (region, departement, cav, cacrv, localite, lon, lat, lon, lat, lon, lat),
+        )
+        zone = serialize_row(cur.fetchone())
+
+        if project_id and activity_title:
+            cur.execute(
+                """
+                INSERT INTO activities (project_id, title, category, locality, commune)
+                VALUES (%s, %s, %s, %s, %s);
+                """,
+                (project_id, activity_title, d.get("activity_category") or "Reboisement Mangrove", localite, cacrv),
+            )
+
+    sync_zone_activities_pg()
+    with db_cursor(dict_cursor=True) as cur:
+        cur.execute(
+            """
+            SELECT id, region, departement, cav, cacrv, localite,
+                   nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees,
+                   ST_AsGeoJSON(geom)::json AS geojson
+            FROM sig_zones_intervention_2026 WHERE id = %s;
+            """,
+            (zone["id"],),
+        )
+        enriched = serialize_row(cur.fetchone())
+    return jsonify({"zone": enriched}), 201
+
+
+@app.route("/api/sig/zones/<int:zid>", methods=["DELETE"])
+@roles_required("admin")
+def api_delete_sig_zone(zid: int):
+    with db_cursor(dict_cursor=False, commit=True) as cur:
+        cur.execute("DELETE FROM sig_zones_intervention_2026 WHERE id = %s RETURNING id;", (zid,))
+        if not cur.fetchone():
+            return jsonify({"error": "Zone introuvable"}), 404
+    return jsonify({"ok": True})
 
 
 # ---------------------------------------------------------------------------
