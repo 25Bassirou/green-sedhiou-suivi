@@ -425,7 +425,7 @@ async function loadSigLayer(name, addToMap = true) {
   } else if (name === "zones_2025") {
     layer = L.geoJSON(geojson, {
       pointToLayer: (_, latlng) =>
-        L.circleMarker(latlng, { radius: 7, fillColor: "#f59e0b", color: "#78350f", weight: 2, fillOpacity: 0.88 }),
+        L.circleMarker(latlng, { radius: 7, fillColor: "#f59e0b", color: "#fff", weight: 2, fillOpacity: 0.92 }),
       onEachFeature: (f, l) => {
         const html = buildPointPopupHtml(f.properties, "zones_2025");
         l.bindPopup(html, { maxWidth: 350 });
