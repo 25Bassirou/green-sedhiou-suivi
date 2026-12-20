@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Sédhiou — Plateforme de Suivi des Projets & WebSIG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .nav-btn.active { background-color: rgba(16, 185, 129, 0.22); color: #ffffff; border-left: 3px solid #34d399; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    #sigMap { height: calc(100vh - 210px); min-height: 480px; z-index: 1; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col lg:flex-row">
+  <!-- Sidebar -->
+  <aside class="w-full lg:w-64 bg-gradient-to-b from-emerald-950 to-emerald-900 text-emerald-50 flex flex-col shrink-0 shadow-xl">
+    <div class="p-5 border-b border-emerald-800/70">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center font-extrabold text-emerald-300 text-lg">
+          GS
+        </div>
+        <div>
+          <div class="font-bold text-sm tracking-wide text-white">GREEN SÉDHIOU</div>
+          <div class="text-[11px] text-emerald-300/80">Suivi Projets & WebSIG</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="p-3 space-y-1 flex-1 text-sm">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>📊</span> <span>Tableau de bord</span>
+      </button>
+      <button onclick="switchTab('map')" data-tab="map" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>🗺️</span> <span>Carte WebSIG (PostGIS)</span>
+      </button>
+      <button onclick="switchTab('projects')" data-tab="projects" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>📁</span> <span>Projets & Activités</span>
+      </button>
+      <button onclick="switchTab('partners')" data-tab="partners" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>🤝</span> <span>Partenaires</span>
+      </button>
+      <button onclick="switchTab('exports')" data-tab="exports" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
+        <span>📤</span> <span>Exports & Admin</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-emerald-800/70 bg-emerald-950/40 text-xs">
+      <div class="font-semibold text-white">{{ user.full_name }}</div>
+      <div class="flex items-center justify-between mt-1">
+        <span class="px-2 py-0.5 rounded bg-emerald-700/70 text-emerald-100 uppercase text-[10px] font-bold">{{ user.role }}</span>
+        <button onclick="logout()" class="text-emerald-300 hover:text-white underline">Déconnexion</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20">
+      <div>
+        <h1 id="pageTitle" class="text-lg font-bold text-slate-900">Tableau de bord & Indicateurs (2022–2026)</h1>
+        <p class="text-xs text-slate-500">Base PostgreSQL / PostGIS <code class="bg-slate-100 px-1.5 py-0.5 rounded">green</code> — Données consolidées des rapports officiels</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="globalYearFilter" onchange="onYearChange()"
+          class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none">
+          <option value="all">Toutes les années (2022–2026)</option>
+          <option value="2026">2026 (Mi-parcours)</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="2022">2022</option>
+        </select>
+        {% if user.role in ('admin', 'equipe') %}
+        <button onclick="openProjectModal()"
+          class="bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 rounded-lg text-sm font-semibold transition shadow-sm">
+          + Nouveau projet
+        </button>
+        {% endif %}
+        <button onclick="downloadExcel()"
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium transition">
+          ⬇ Excel
+        </button>
+      </div>
+    </header>
+
+    <main class="p-6 flex-1 space-y-6">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" id="kpiGrid"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Évolution des budgets par année (FCFA)</h3>
+            <div class="h-64"><canvas id="chartBudgets"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Restauration mangrove par année (ha & propagules)</h3>
+            <div class="h-64"><canvas id="chartMangroves"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:col-span-2 overflow-x-auto">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Bilans annuels officiels (synthèse des rapports 2022–2026)</h3>
+              <span class="text-[11px] text-slate-400">Évite le double comptage 2025/2026</span>
+            </div>
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-50 text-slate-600 uppercase border-y">
+                <tr>
+                  <th class="p-2.5">Année</th>
+                  <th class="p-2.5">Zones couvertes</th>
+                  <th class="p-2.5 text-right">Bénéficiaires</th>
+                  <th class="p-2.5 text-right">Budget officiel</th>
+                  <th class="p-2.5 text-right">Mangroves</th>
+                  <th class="p-2.5">Note source</th>
+                </tr>
+              </thead>
+              <tbody id="annualSummaryBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Principaux partenaires financiers</h3>
+            <div id="topPartnersList" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: WEBSIG MAP -->
+      <section id="tab-map" class="tab-panel space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 mb-2">Couches vectorielles PostGIS</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Reprojetées dynamiquement depuis EPSG:32628 vers WGS84 via PostgreSQL/PostGIS.</p>
+              <div class="space-y-2 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked onchange="toggleSigLayer('zones_2026', this.checked)" class="accent-emerald-700" />
+                  <span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
+                  <span>Zones intervention 2026 (<span id="cntZ26">—</span>)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked onchange="toggleSigLayer('zones_2025', this.checked)" class="accent-amber-600" />
+                  <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                  <span>Zones intervention 2025 (<span id="cntZ25">—</span>)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked onchange="toggleSigLayer('zone_bouno', this.checked)" class="accent-teal-700" />
+                  <span class="w-3 h-3 rounded bg-teal-500/60 border border-teal-800 inline-block"></span>
+                  <span>Zone de Bouno (<span id="bounoHa">—</span> ha)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked onchange="toggleSigLayer('limites_departementales', this.checked)" class="accent-slate-700" />
+                  <span class="w-3 h-0.5 bg-slate-500 inline-block"></span>
+                  <span>Limites départementales</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked onchange="toggleSigLayer('limites_regionales', this.checked)" class="accent-emerald-900" />
+                  <span class="w-3 h-0.5 bg-emerald-900 inline-block"></span>
+                  <span>Limites régionales</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" onchange="toggleSigLayer('routes', this.checked)" class="accent-orange-600" />
+                  <span class="w-3 h-0.5 bg-orange-500 inline-block"></span>
+                  <span>Routes Casamance (PostGIS)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-700">Navigation rapide</div>
+              <div class="grid grid-cols-2 gap-1.5 text-xs">
+                <button onclick="zoomTo('sedhiou')" class="px-2 py-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium">Sédhiou</button>
+                <button onclick="zoomTo('bouno')" class="px-2 py-1.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium">Zone Bouno</button>
+                <button onclick="zoomTo('casamance')" class="px-2 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Casamance</button>
+                <button onclick="zoomTo('senegal')" class="px-2 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Sénégal</button>
+              </div>
+            </div>
+
+            <div id="sigClickInfo" class="pt-3 border-t border-slate-200 text-xs text-slate-600">
+              Cliquez sur un site ou polygone de la carte pour afficher ses attributs PostGIS.
+            </div>
+          </div>
+
+          <div class="lg:col-span-3 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+            <div id="sigMap" class="rounded-lg w-full"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PROJECTS & ACTIVITIES -->
+      <section id="tab-projects" class="tab-panel space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+          <div class="flex flex-wrap gap-2.5 flex-1">
+            <input id="projSearch" oninput="loadProjects()" type="text" placeholder="Rechercher projet, code, commune, partenaire..."
+              class="px-3.5 py-2 rounded-lg border border-slate-300 text-sm w-full sm:w-80 focus:ring-2 focus:ring-emerald-600 outline-none" />
+            <select id="projStatusFilter" onchange="loadProjects()"
+              class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+              <option value="all">Tous les statuts</option>
+              <option value="En cours">En cours</option>
+              <option value="Clôturé">Clôturé</option>
+              <option value="Planifié">Planifié</option>
+            </select>
+          </div>
+          <div id="projCountBadge" class="text-xs font-semibold text-slate-500"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-emerald-900 text-white uppercase">
+              <tr>
+                <th class="p-3">Année</th>
+                <th class="p-3">Projet</th>
+                <th class="p-3">Zones d'intervention</th>
+                <th class="p-3 text-right">Budget prévu</th>
+                <th class="p-3 text-right">Exécution</th>
+                <th class="p-3">Partenaires</th>
+                <th class="p-3 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="projectsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: PARTNERS -->
+      <section id="tab-partners" class="tab-panel space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Annuaire des Partenaires Techniques, Financiers & OCB</h3>
+            <p class="text-xs text-slate-500">Consolidation des partenaires associés aux projets 2022–2026</p>
+          </div>
+          <select id="partnerTypeFilter" onchange="renderPartners()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+            <option value="all">Tous les types</option>
+            <option value="Financier">Financier</option>
+            <option value="Technique">Technique</option>
+            <option value="Institutionnel">Institutionnel</option>
+            <option value="OCB / Local">OCB / Local</option>
+          </select>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-700 uppercase border-b">
+              <tr>
+                <th class="p-3">Partenaire</th>
+                <th class="p-3">Type</th>
+                <th class="p-3 text-center">Projets</th>
+                <th class="p-3 text-right">Contribution identifiée</th>
+                <th class="p-3">Projets associés</th>
+              </tr>
+            </thead>
+            <tbody id="partnersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 5: EXPORTS & ADMIN -->
+      <section id="tab-exports" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-slate-800 mb-1">Classeur Excel complet (.xlsx)</h3>
+              <p class="text-xs text-slate-500 mb-4">4 onglets : Bilans annuels, Projets, Activités détaillées et Partenaires.</p>
+            </div>
+            <button onclick="downloadExcel()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2 rounded-lg text-sm font-semibold">
+              Télécharger Excel (.xlsx)
+            </button>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-slate-800 mb-1">Export CSV (UTF-8)</h3>
+              <p class="text-xs text-slate-500 mb-4">Table des projets prête pour traitement SIG, QGIS ou import tableur.</p>
+            </div>
+            <button onclick="downloadCsv()" class="w-full bg-teal-700 hover:bg-teal-800 text-white py-2 rounded-lg text-sm font-semibold">
+              Télécharger CSV (.csv)
+            </button>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-slate-800 mb-1">Bilan officiel PDF / Imprimable</h3>
+              <p class="text-xs text-slate-500 mb-4">Mise en page A4 officielle prête à imprimer ou enregistrer en PDF.</p>
+            </div>
+            <button onclick="openPrintableSummary()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2 rounded-lg text-sm font-semibold">
+              Ouvrir le bilan PDF / Imprimer
+            </button>
+          </div>
+        </div>
+
+        {% if user.role == 'admin' %}
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Administration des utilisateurs & rôles</h3>
+              <p class="text-xs text-slate-500">Gérer les accès Admin, Équipe projet et Partenaire</p>
+            </div>
+          </div>
+
+          <form id="newUserForm" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 bg-slate-50 p-3 rounded-lg border">
+            <input id="nuUsername" type="text" placeholder="Identifiant" required class="px-2.5 py-1.5 rounded border text-xs bg-white" />
+            <input id="nuFullname" type="text" placeholder="Nom complet" required class="px-2.5 py-1.5 rounded border text-xs bg-white" />
+            <input id="nuPassword" type="password" placeholder="Mot de passe" required class="px-2.5 py-1.5 rounded border text-xs bg-white" />
+            <select id="nuRole" class="px-2.5 py-1.5 rounded border text-xs bg-white">
+              <option value="partenaire">Partenaire (Lecture)</option>
+              <option value="equipe">Équipe projet</option>
+              <option value="admin">Administrateur</option>
+            </select>
+            <button type="submit" class="bg-emerald-700 text-white rounded px-3 py-1.5 text-xs font-semibold hover:bg-emerald-800">
+              + Créer compte
+            </button>
+          </form>
+
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 border-y text-slate-600 uppercase">
+              <tr>
+                <th class="p-2.5">Identifiant</th>
+                <th class="p-2.5">Nom</th>
+                <th class="p-2.5">Rôle</th>
+                <th class="p-2.5">Organisation</th>
+                <th class="p-2.5">Statut</th>
+                <th class="p-2.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y"></tbody>
+          </table>
+        </div>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: PROJECT DETAIL + ACTIVITIES + PARTNERS -->
+  <div id="modalDetail" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-emerald-900 text-white flex justify-between items-center">
+        <div>
+          <div id="detCode" class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold"></div>
+          <h2 id="detTitle" class="text-base font-bold"></h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="detPrintLink" target="_blank" class="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold">🖨 Fiche PDF</a>
+          <button onclick="closeDetailModal()" class="text-emerald-200 hover:text-white text-xl font-bold px-2">&times;</button>
+        </div>
+      </div>
+      <div id="detBody" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT PROJECT -->
+  <div id="modalForm" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-emerald-900 text-white flex justify-between items-center">
+        <h2 id="formModalTitle" class="text-base font-bold">Nouveau projet</h2>
+        <button onclick="closeFormModal()" class="text-emerald-200 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <form id="projectForm" class="p-6 overflow-y-auto space-y-3 text-xs">
+        <input type="hidden" id="pfId" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Code projet *</label>
+            <input id="pfCode" required class="w-full px-3 py-2 border rounded-lg" placeholder="EX: PROJ_2027" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Année *</label>
+            <input id="pfYear" type="number" required value="2026" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Statut</label>
+            <select id="pfStatus" class="w-full px-3 py-2 border rounded-lg bg-white">
+              <option value="En cours">En cours</option>
+              <option value="Clôturé">Clôturé</option>
+              <option value="Planifié">Planifié</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">Intitulé du projet *</label>
+          <input id="pfTitle" required class="w-full px-3 py-2 border rounded-lg" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Programme / Phase</label>
+            <input id="pfProgram" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Région</label>
+            <input id="pfRegion" class="w-full px-3 py-2 border rounded-lg" value="Région de Sédhiou" />
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">Zones d'intervention</label>
+          <input id="pfZones" class="w-full px-3 py-2 border rounded-lg" placeholder="Communes, villages..." />
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Budget prévu (FCFA)</label>
+            <input id="pfBudgetPlan" type="number" step="0.01" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Budget décaissé</label>
+            <input id="pfBudgetDisb" type="number" step="0.01" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Bénéficiaires</label>
+            <input id="pfBenef" type="number" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Mangroves (ha)</label>
+            <input id="pfHa" type="number" step="0.01" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Propagules</label>
+            <input id="pfProp" type="number" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Plants terrestres</label>
+            <input id="pfPlants" type="number" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Foyers améliorés</label>
+            <input id="pfStoves" type="number" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Poubelles éco</label>
+            <input id="pfBins" type="number" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-semibold block mb-1">Partenaires financiers</label>
+            <input id="pfPartFin" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Partenaires techniques</label>
+            <input id="pfPartTech" class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">Description / Objectifs</label>
+          <textarea id="pfDesc" rows="2" class="w-full px-3 py-2 border rounded-lg"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-lg border text-slate-600">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    window.CURRENT_USER = {{ user | tojson }};
+  </script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,688 @@
+const USER = window.CURRENT_USER || {};
+const CAN_EDIT = USER.role === "admin" || USER.role === "equipe";
+const IS_ADMIN = USER.role === "admin";
+
+let budgetChart = null;
+let mangroveChart = null;
+let mapInstance = null;
+const sigLayers = {};
+let allPartnersCache = [];
+
+const fmtNum = (n) => {
+  if (n === null || n === undefined || n === "") return "—";
+  return Number(n).toLocaleString("fr-FR");
+};
+
+const fmtMoney = (n) => {
+  if (n === null || n === undefined || n === "") return "Non mentionné";
+  return `${Number(n).toLocaleString("fr-FR")} FCFA`;
+};
+
+function currentYear() {
+  return document.getElementById("globalYearFilter").value;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll(".tab-panel").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach((el) => el.classList.remove("active"));
+  document.getElementById(`tab-${tab}`).classList.add("active");
+  document.querySelector(`.nav-btn[data-tab="${tab}"]`).classList.add("active");
+
+  const titles = {
+    dashboard: "Tableau de bord & Indicateurs (2022–2026)",
+    map: "Carte WebSIG Interactive — PostGIS (EPSG:32628 → WGS84)",
+    projects: "Portefeuille des Projets & Activités",
+    partners: "Annuaire des Partenaires & Contributions",
+    exports: "Exports (Excel, CSV, PDF) & Administration",
+  };
+  document.getElementById("pageTitle").textContent = titles[tab] || "Green Sédhiou";
+
+  if (tab === "map") {
+    initMap();
+    setTimeout(() => mapInstance && mapInstance.invalidateSize(), 200);
+  } else if (tab === "partners") {
+    loadPartners();
+  } else if (tab === "exports" && IS_ADMIN) {
+    loadUsers();
+  }
+}
+
+function onYearChange() {
+  loadDashboard();
+  loadProjects();
+}
+
+async function logout() {
+  await fetch("/api/auth/logout", { method: "POST" });
+  window.location.href = "/login";
+}
+
+// ---------------------------------------------------------------------------
+// DASHBOARD
+// ---------------------------------------------------------------------------
+async function loadDashboard() {
+  const y = currentYear();
+  const res = await fetch(`/api/dashboard?year=${encodeURIComponent(y)}`);
+  const data = await res.json();
+  const agg = data.project_aggregates;
+  const off = data.official_totals;
+
+  const execPct = agg.sum_planned_fcfa > 0
+    ? ((agg.sum_disbursed_fcfa / agg.sum_planned_fcfa) * 100).toFixed(1)
+    : "—";
+
+  const kpis = [
+    {
+      label: "Projets suivis",
+      value: agg.project_count,
+      sub: `${agg.active_count} en cours • ${agg.closed_count} clôturés • ${agg.planned_count} planifié`,
+      color: "border-emerald-600",
+    },
+    {
+      label: "Bénéficiaires directs (bilans officiels)",
+      value: fmtNum(off.beneficiaries),
+      sub: "Total consolidé sans double comptage (2022–2026)",
+      color: "border-teal-600",
+    },
+    {
+      label: "Budgets projets (FCFA)",
+      value: `${fmtNum(Math.round(agg.sum_planned_fcfa))} FCFA`,
+      sub: `Décaissé : ${fmtNum(Math.round(agg.sum_disbursed_fcfa))} FCFA (${execPct}%)`,
+      color: "border-amber-500",
+    },
+    {
+      label: "Mangroves restaurées",
+      value: `${Number(agg.sum_mangroves_ha).toFixed(2)} ha`,
+      sub: `${fmtNum(agg.sum_propagules)} propagules plantées (fiches projets)`,
+      color: "border-green-700",
+    },
+    {
+      label: "Reboisement & Équipements verts",
+      value: `${fmtNum(agg.sum_plants)} plants`,
+      sub: `${fmtNum(agg.sum_stoves)} foyers améliorés • ${fmtNum(agg.sum_bins)} poubelles tri`,
+      color: "border-cyan-600",
+    },
+    {
+      label: "Partenaires & Activités",
+      value: `${off.distinct_partners} partenaires`,
+      sub: `${off.total_activities} activités détaillées enregistrées`,
+      color: "border-indigo-600",
+    },
+  ];
+
+  document.getElementById("kpiGrid").innerHTML = kpis
+    .map(
+      (k) => `
+      <div class="bg-white p-4 rounded-xl border border-slate-200 border-l-4 ${k.color} shadow-sm">
+        <div class="text-xs font-semibold text-slate-500 uppercase">${k.label}</div>
+        <div class="text-2xl font-extrabold text-slate-900 mt-1">${k.value}</div>
+        <div class="text-xs text-slate-500 mt-1">${k.sub}</div>
+      </div>`
+    )
+    .join("");
+
+  // Annual summary table
+  document.getElementById("annualSummaryBody").innerHTML = data.annual_summaries
+    .map(
+      (a) => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5 font-bold text-emerald-800">${a.year}</td>
+        <td class="p-2.5">${a.zones_count_label || "—"}</td>
+        <td class="p-2.5 text-right font-semibold">${fmtNum(a.beneficiaries_official)}</td>
+        <td class="p-2.5 text-right">${a.budget_official_fcfa ? fmtNum(Math.round(a.budget_official_fcfa)) + " FCFA" : "Non mentionné"}</td>
+        <td class="p-2.5 text-right">${a.mangroves_ha_official !== null ? a.mangroves_ha_official + " ha" : "—"}</td>
+        <td class="p-2.5 text-slate-500">${a.notes || ""}</td>
+      </tr>`
+    )
+    .join("");
+
+  // Top financial partners
+  document.getElementById("topPartnersList").innerHTML = data.top_partners
+    .slice(0, 8)
+    .map(
+      (p) => `
+      <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+        <div class="min-w-0 pr-2">
+          <div class="font-semibold text-slate-800 truncate">${p.partner_name}</div>
+          <div class="text-[11px] text-slate-500">${p.partner_type} • ${p.projects_count} projet(s)</div>
+        </div>
+        <div class="font-bold text-emerald-700 whitespace-nowrap">
+          ${p.total_fcfa > 0 ? fmtNum(Math.round(p.total_fcfa)) + " F" : "Technique"}
+        </div>
+      </div>`
+    )
+    .join("");
+
+  renderCharts(data.by_year);
+}
+
+function renderCharts(byYear) {
+  const labels = byYear.map((r) => r.year);
+  const planned = byYear.map((r) => Math.round(r.planned_fcfa));
+  const disbursed = byYear.map((r) => Math.round(r.disbursed_fcfa));
+  const ha = byYear.map((r) => r.mangroves_ha);
+  const prop = byYear.map((r) => r.propagules_count);
+
+  if (budgetChart) budgetChart.destroy();
+  budgetChart = new Chart(document.getElementById("chartBudgets"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Budget prévu (FCFA)", data: planned, backgroundColor: "#047857" },
+        { label: "Budget décaissé (FCFA)", data: disbursed, backgroundColor: "#34d399" },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false },
+  });
+
+  if (mangroveChart) mangroveChart.destroy();
+  mangroveChart = new Chart(document.getElementById("chartMangroves"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Surface (ha)", data: ha, backgroundColor: "#0f766e", yAxisID: "y" },
+        { label: "Propagules", data: prop, type: "line", borderColor: "#f59e0b", backgroundColor: "#f59e0b", yAxisID: "y1" },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { type: "linear", position: "left", title: { display: true, text: "Hectares" } },
+        y1: { type: "linear", position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Propagules" } },
+      },
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// WEBSIG (LEAFLET + POSTGIS)
+// ---------------------------------------------------------------------------
+async function initMap() {
+  if (mapInstance) return;
+  mapInstance = L.map("sigMap").setView([12.71, -15.55], 9);
+
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19,
+  }).addTo(mapInstance);
+
+  const sat = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { attribution: "Esri World Imagery" }
+  );
+
+  L.control.layers({ "OpenStreetMap (OSM)": osm, "Satellite (Esri)": sat }, {}).addTo(mapInstance);
+
+  const sumRes = await fetch("/api/sig/summary");
+  const sum = await sumRes.json();
+  document.getElementById("cntZ26").textContent = sum.zones_2026_count;
+  document.getElementById("cntZ25").textContent = sum.zones_2025_count;
+  document.getElementById("bounoHa").textContent = sum.bouno_area_ha || "2.6";
+
+  await Promise.all([
+    loadSigLayer("limites_regionales", true),
+    loadSigLayer("limites_departementales", true),
+    loadSigLayer("zone_bouno", true),
+    loadSigLayer("zones_2025", true),
+    loadSigLayer("zones_2026", true),
+  ]);
+}
+
+async function loadSigLayer(name, addToMap = true) {
+  if (sigLayers[name]) {
+    if (addToMap && !mapInstance.hasLayer(sigLayers[name])) sigLayers[name].addTo(mapInstance);
+    return sigLayers[name];
+  }
+  const res = await fetch(`/api/sig/layer/${name}`);
+  const geojson = await res.json();
+
+  let layer;
+  if (name === "zones_2026") {
+    layer = L.geoJSON(geojson, {
+      pointToLayer: (_, latlng) =>
+        L.circleMarker(latlng, { radius: 7, fillColor: "#059669", color: "#fff", weight: 2, fillOpacity: 0.92 }),
+      onEachFeature: (f, l) => {
+        const p = f.properties;
+        const html = `<b>Site 2026 : ${p.localite}</b><br>Commune/CACRV : ${p.cacrv}<br>Dépt : ${p.departement} (${p.region})`;
+        l.bindPopup(html);
+        l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
+      },
+    });
+  } else if (name === "zones_2025") {
+    layer = L.geoJSON(geojson, {
+      pointToLayer: (_, latlng) =>
+        L.circleMarker(latlng, { radius: 6, fillColor: "#f59e0b", color: "#78350f", weight: 1.5, fillOpacity: 0.85 }),
+      onEachFeature: (f, l) => {
+        const p = f.properties;
+        const html = `<b>Zone 2025 : ${p.ccrca}</b><br>CAV : ${p.cav}<br>Dépt : ${p.dept} (${p.reg})`;
+        l.bindPopup(html);
+        l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
+      },
+    });
+  } else if (name === "zone_bouno") {
+    layer = L.geoJSON(geojson, {
+      style: { color: "#0f766e", weight: 3, fillColor: "#14b8a6", fillOpacity: 0.4 },
+      onEachFeature: (f, l) => {
+        const p = f.properties;
+        const html = `<b>Polygone Zone Bouno</b><br>Surface déclarée : ${p.surface_ha} ha<br>Surface calculée PostGIS : ${p.area_postgis_ha} ha`;
+        l.bindPopup(html);
+        l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
+      },
+    });
+  } else if (name === "limites_regionales") {
+    layer = L.geoJSON(geojson, {
+      style: { color: "#064e3b", weight: 2, fillOpacity: 0.03 },
+      onEachFeature: (f, l) => l.bindPopup(`Région : <b>${f.properties.reg}</b>`),
+    });
+  } else if (name === "limites_departementales") {
+    layer = L.geoJSON(geojson, {
+      style: { color: "#64748b", weight: 1, dashArray: "4 4", fillOpacity: 0 },
+      onEachFeature: (f, l) => l.bindPopup(`Département : <b>${f.properties.dept}</b> (${f.properties.reg})`),
+    });
+  } else if (name === "routes") {
+    layer = L.geoJSON(geojson, {
+      style: (f) => ({
+        color: f.properties.revet === "Bitume" ? "#ea580c" : "#94a3b8",
+        weight: f.properties.revet === "Bitume" ? 2.2 : 1.2,
+      }),
+      onEachFeature: (f, l) => l.bindPopup(`Route ${f.properties.nom || ""} (${f.properties.class_dtgc || ""} - ${f.properties.revet || ""})`),
+    });
+  }
+
+  sigLayers[name] = layer;
+  if (addToMap && layer) layer.addTo(mapInstance);
+  return layer;
+}
+
+async function toggleSigLayer(name, visible) {
+  if (!mapInstance) return;
+  if (visible) {
+    await loadSigLayer(name, true);
+  } else if (sigLayers[name]) {
+    mapInstance.removeLayer(sigLayers[name]);
+  }
+}
+
+function zoomTo(target) {
+  if (!mapInstance) return;
+  if (target === "sedhiou") mapInstance.setView([12.708, -15.556], 11);
+  else if (target === "bouno" && sigLayers["zone_bouno"]) mapInstance.fitBounds(sigLayers["zone_bouno"].getBounds(), { maxZoom: 15 });
+  else if (target === "casamance") mapInstance.setView([12.72, -15.55], 9);
+  else if (target === "senegal") mapInstance.setView([14.4, -14.5], 7);
+}
+
+// ---------------------------------------------------------------------------
+// PROJECTS & ACTIVITIES CRUD
+// ---------------------------------------------------------------------------
+async function loadProjects() {
+  const year = currentYear();
+  const status = document.getElementById("projStatusFilter").value;
+  const q = document.getElementById("projSearch").value.trim();
+  const res = await fetch(
+    `/api/projects?year=${encodeURIComponent(year)}&status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`
+  );
+  const data = await res.json();
+  const projects = data.projects || [];
+  document.getElementById("projCountBadge").textContent = `${projects.length} projet(s) affiché(s)`;
+
+  const badgeColors = {
+    "En cours": "bg-amber-100 text-amber-800",
+    Clôturé: "bg-emerald-100 text-emerald-800",
+    Planifié: "bg-slate-100 text-slate-700",
+  };
+
+  document.getElementById("projectsTableBody").innerHTML = projects
+    .map(
+      (p) => `
+      <tr class="hover:bg-slate-50 align-top">
+        <td class="p-3 font-bold text-emerald-800">${p.year}</td>
+        <td class="p-3">
+          <div class="font-bold text-slate-900">${p.title}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">
+            <span class="font-mono">${p.code}</span> •
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColors[p.status] || "bg-slate-100"}">${p.status}</span>
+            • ${p.activities_count} activité(s)
+          </div>
+        </td>
+        <td class="p-3 max-w-xs text-slate-600">${p.zones_text || p.region_scope || "—"}</td>
+        <td class="p-3 text-right font-semibold whitespace-nowrap">${fmtMoney(p.budget_planned_fcfa)}</td>
+        <td class="p-3 text-right">${p.execution_rate_pct !== null ? p.execution_rate_pct + " %" : "—"}</td>
+        <td class="p-3 max-w-xs text-slate-600">${p.partners_financial || p.partners_technical || "—"}</td>
+        <td class="p-3 text-center whitespace-nowrap space-x-1">
+          <button onclick="openDetailModal(${p.id})" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold">Détails</button>
+          ${CAN_EDIT ? `<button onclick="openProjectModal(${p.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Éditer</button>` : ""}
+          ${IS_ADMIN ? `<button onclick="deleteProject(${p.id})" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 font-semibold">Suppr.</button>` : ""}
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+async function openDetailModal(pid) {
+  const res = await fetch(`/api/projects/${pid}`);
+  const { project: p, activities, partners } = await res.json();
+
+  document.getElementById("detCode").textContent = `${p.code} • ${p.year} • ${p.status}`;
+  document.getElementById("detTitle").textContent = p.title;
+  document.getElementById("detPrintLink").href = `/export/projet/${p.id}`;
+
+  const actRows = activities
+    .map(
+      (a) => `
+      <tr class="border-b">
+        <td class="p-2 font-medium">${a.title}</td>
+        <td class="p-2">${a.category}</td>
+        <td class="p-2">${a.locality || a.commune || "—"}</td>
+        <td class="p-2 text-right">${a.achieved_value ?? "—"} / ${a.target_value ?? "—"} ${a.unit || ""}</td>
+        <td class="p-2 text-right">${a.participants_count ?? "—"}</td>
+        ${CAN_EDIT ? `<td class="p-2 text-right"><button onclick="deleteActivity(${a.id}, ${p.id})" class="text-red-600 hover:underline">Suppr.</button></td>` : ""}
+      </tr>`
+    )
+    .join("");
+
+  const partRows = partners
+    .map(
+      (pt) => `
+      <li class="flex justify-between items-center bg-slate-50 px-3 py-1.5 rounded border text-xs">
+        <span><b>${pt.partner_name}</b> (${pt.partner_type})${pt.contribution_fcfa ? " — " + fmtMoney(pt.contribution_fcfa) : ""}</span>
+        ${CAN_EDIT ? `<button onclick="deletePartner(${pt.id}, ${p.id})" class="text-red-600 hover:underline ml-2">×</button>` : ""}
+      </li>`
+    )
+    .join("");
+
+  document.getElementById("detBody").innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div class="bg-emerald-50/70 border border-emerald-200 p-3.5 rounded-xl">
+        <div class="font-bold text-emerald-900 mb-1">Zones d'intervention</div>
+        <div>${p.zones_text || p.region_scope || "—"}</div>
+      </div>
+      <div class="bg-slate-50 border p-3.5 rounded-xl">
+        <div class="font-bold text-slate-800 mb-1">Budget & Résultats clés</div>
+        <div>Prévu : <b>${fmtMoney(p.budget_planned_fcfa)}</b> | Décaissé : <b>${fmtMoney(p.budget_disbursed_fcfa)}</b></div>
+        <div class="mt-1">Mangroves : <b>${p.mangroves_ha || 0} ha</b> (${fmtNum(p.propagules_count)} propagules) • Bénéficiaires : <b>${p.beneficiaries_total ? fmtNum(p.beneficiaries_total) : "Consolidé"}</b></div>
+        ${p.budget_note ? `<div class="text-slate-500 italic mt-1">${p.budget_note}</div>` : ""}
+      </div>
+    </div>
+
+    <div class="text-xs text-slate-700"><b>Description :</b> ${p.description || "—"}</div>
+
+    <div>
+      <h4 class="font-bold text-slate-800 text-xs uppercase mb-2">Activités menées (${activities.length})</h4>
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr><th class="p-2">Activité</th><th class="p-2">Catégorie</th><th class="p-2">Localité</th><th class="p-2 text-right">Réalisation</th><th class="p-2 text-right">Participants</th>${CAN_EDIT ? "<th></th>" : ""}</tr>
+          </thead>
+          <tbody>${actRows || '<tr><td colspan="6" class="p-3 text-slate-400 text-center">Aucune activité</td></tr>'}</tbody>
+        </table>
+      </div>
+      ${
+        CAN_EDIT
+          ? `<form onsubmit="addActivity(event, ${p.id})" class="mt-2 grid grid-cols-1 sm:grid-cols-6 gap-2 bg-slate-50 p-2.5 rounded-lg border text-xs">
+              <input name="title" required placeholder="Nouvelle activité..." class="sm:col-span-2 px-2 py-1 border rounded bg-white" />
+              <select name="category" class="px-2 py-1 border rounded bg-white">
+                <option>Reboisement Mangrove</option><option>Reboisement Terrestre</option>
+                <option>Sensibilisation / VADI</option><option>Formation / Plaidoyer</option>
+                <option>Éco-cuisson / Équipements</option><option>Suivi / SIG</option>
+              </select>
+              <input name="locality" placeholder="Localité" class="px-2 py-1 border rounded bg-white" />
+              <input name="participants_count" type="number" placeholder="Participants" class="px-2 py-1 border rounded bg-white" />
+              <button type="submit" class="bg-emerald-700 text-white rounded px-2 py-1 font-semibold">+ Ajouter</button>
+            </form>`
+          : ""
+      }
+    </div>
+
+    <div>
+      <h4 class="font-bold text-slate-800 text-xs uppercase mb-2">Partenaires associés (${partners.length})</h4>
+      <ul class="space-y-1.5">${partRows || '<li class="text-xs text-slate-400">Aucun partenaire structuré</li>'}</ul>
+      ${
+        CAN_EDIT
+          ? `<form onsubmit="addPartner(event, ${p.id})" class="mt-2 grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-lg border text-xs">
+              <input name="partner_name" required placeholder="Nom partenaire" class="px-2 py-1 border rounded bg-white" />
+              <select name="partner_type" class="px-2 py-1 border rounded bg-white">
+                <option value="Financier">Financier</option><option value="Technique">Technique</option>
+                <option value="Institutionnel">Institutionnel</option><option value="OCB / Local">OCB / Local</option>
+              </select>
+              <input name="contribution_fcfa" type="number" placeholder="Montant FCFA (opt.)" class="px-2 py-1 border rounded bg-white" />
+              <button type="submit" class="bg-teal-700 text-white rounded px-2 py-1 font-semibold">+ Partenaire</button>
+            </form>`
+          : ""
+      }
+    </div>
+  `;
+  document.getElementById("modalDetail").classList.remove("hidden");
+}
+
+function closeDetailModal() {
+  document.getElementById("modalDetail").classList.add("hidden");
+}
+
+async function addActivity(e, pid) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = Object.fromEntries(fd.entries());
+  await fetch(`/api/projects/${pid}/activities`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  await openDetailModal(pid);
+  loadProjects();
+  loadDashboard();
+}
+
+async function deleteActivity(aid, pid) {
+  await fetch(`/api/activities/${aid}`, { method: "DELETE" });
+  await openDetailModal(pid);
+  loadProjects();
+}
+
+async function addPartner(e, pid) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  await fetch(`/api/projects/${pid}/partners`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.fromEntries(fd.entries())),
+  });
+  await openDetailModal(pid);
+  loadDashboard();
+}
+
+async function deletePartner(partId, pid) {
+  await fetch(`/api/partners/${partId}`, { method: "DELETE" });
+  await openDetailModal(pid);
+  loadDashboard();
+}
+
+async function openProjectModal(pid = null) {
+  const form = document.getElementById("projectForm");
+  form.reset();
+  document.getElementById("pfId").value = "";
+  document.getElementById("pfCode").disabled = false;
+  document.getElementById("formModalTitle").textContent = pid ? "Modifier le projet" : "Nouveau projet";
+
+  if (pid) {
+    const res = await fetch(`/api/projects/${pid}`);
+    const { project: p } = await res.json();
+    document.getElementById("pfId").value = p.id;
+    document.getElementById("pfCode").value = p.code;
+    document.getElementById("pfCode").disabled = true;
+    document.getElementById("pfYear").value = p.year;
+    document.getElementById("pfStatus").value = p.status;
+    document.getElementById("pfTitle").value = p.title;
+    document.getElementById("pfProgram").value = p.phase_or_program || "";
+    document.getElementById("pfRegion").value = p.region_scope || "";
+    document.getElementById("pfZones").value = p.zones_text || "";
+    document.getElementById("pfBudgetPlan").value = p.budget_planned_fcfa ?? "";
+    document.getElementById("pfBudgetDisb").value = p.budget_disbursed_fcfa ?? "";
+    document.getElementById("pfBenef").value = p.beneficiaries_total ?? "";
+    document.getElementById("pfHa").value = p.mangroves_ha ?? "";
+    document.getElementById("pfProp").value = p.propagules_count ?? "";
+    document.getElementById("pfPlants").value = p.plants_count ?? "";
+    document.getElementById("pfStoves").value = p.improved_stoves_count ?? "";
+    document.getElementById("pfBins").value = p.eco_bins_count ?? "";
+    document.getElementById("pfPartFin").value = p.partners_financial || "";
+    document.getElementById("pfPartTech").value = p.partners_technical || "";
+    document.getElementById("pfDesc").value = p.description || "";
+  }
+  document.getElementById("modalForm").classList.remove("hidden");
+}
+
+function closeFormModal() {
+  document.getElementById("modalForm").classList.add("hidden");
+}
+
+document.getElementById("projectForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("pfId").value;
+  const payload = {
+    code: document.getElementById("pfCode").value,
+    year: document.getElementById("pfYear").value,
+    status: document.getElementById("pfStatus").value,
+    title: document.getElementById("pfTitle").value,
+    phase_or_program: document.getElementById("pfProgram").value,
+    region_scope: document.getElementById("pfRegion").value,
+    zones_text: document.getElementById("pfZones").value,
+    budget_planned_fcfa: document.getElementById("pfBudgetPlan").value,
+    budget_disbursed_fcfa: document.getElementById("pfBudgetDisb").value,
+    beneficiaries_total: document.getElementById("pfBenef").value,
+    mangroves_ha: document.getElementById("pfHa").value,
+    propagules_count: document.getElementById("pfProp").value,
+    plants_count: document.getElementById("pfPlants").value,
+    improved_stoves_count: document.getElementById("pfStoves").value,
+    eco_bins_count: document.getElementById("pfBins").value,
+    partners_financial: document.getElementById("pfPartFin").value,
+    partners_technical: document.getElementById("pfPartTech").value,
+    description: document.getElementById("pfDesc").value,
+  };
+
+  const res = await fetch(id ? `/api/projects/${id}` : "/api/projects", {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    alert(data.error || "Erreur lors de l'enregistrement");
+    return;
+  }
+  closeFormModal();
+  loadProjects();
+  loadDashboard();
+});
+
+async function deleteProject(pid) {
+  if (!confirm("Confirmer la suppression définitive de ce projet et de ses activités ?")) return;
+  const res = await fetch(`/api/projects/${pid}`, { method: "DELETE" });
+  if (res.ok) {
+    loadProjects();
+    loadDashboard();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PARTNERS DIRECTORY
+// ---------------------------------------------------------------------------
+async function loadPartners() {
+  const res = await fetch("/api/partners");
+  const data = await res.json();
+  allPartnersCache = data.partners || [];
+  renderPartners();
+}
+
+function renderPartners() {
+  const filter = document.getElementById("partnerTypeFilter").value;
+  const rows = allPartnersCache.filter((p) => filter === "all" || p.partner_type === filter);
+  document.getElementById("partnersTableBody").innerHTML = rows
+    .map(
+      (p) => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-3 font-bold text-slate-900">${p.partner_name}</td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold">${p.partner_type}</span></td>
+        <td class="p-3 text-center font-semibold">${p.project_count}</td>
+        <td class="p-3 text-right font-semibold text-emerald-800">${p.total_contribution_fcfa > 0 ? fmtMoney(p.total_contribution_fcfa) : "—"}</td>
+        <td class="p-3 text-slate-600">${p.projects_list}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+// ---------------------------------------------------------------------------
+// EXPORTS & ADMIN USERS
+// ---------------------------------------------------------------------------
+function downloadExcel() {
+  window.location.href = `/api/export/excel?year=${encodeURIComponent(currentYear())}`;
+}
+function downloadCsv() {
+  window.location.href = `/api/export/csv?year=${encodeURIComponent(currentYear())}`;
+}
+function openPrintableSummary() {
+  window.open(`/export/bilan-imprimable?year=${encodeURIComponent(currentYear())}`, "_blank");
+}
+
+async function loadUsers() {
+  const res = await fetch("/api/users");
+  if (!res.ok) return;
+  const { users } = await res.json();
+  document.getElementById("usersTableBody").innerHTML = users
+    .map(
+      (u) => `
+      <tr>
+        <td class="p-2.5 font-mono font-bold">${u.username}</td>
+        <td class="p-2.5">${u.full_name}</td>
+        <td class="p-2.5 uppercase text-[11px] font-semibold">${u.role}</td>
+        <td class="p-2.5">${u.organization || "—"}</td>
+        <td class="p-2.5">${u.is_active ? '<span class="text-emerald-700 font-bold">Actif</span>' : '<span class="text-red-600">Désactivé</span>'}</td>
+        <td class="p-2.5 text-right">
+          ${
+            u.username !== USER.username
+              ? `<button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-1 rounded border text-xs hover:bg-slate-100">${u.is_active ? "Désactiver" : "Activer"}</button>`
+              : '<span class="text-slate-400">Session courante</span>'
+          }
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+async function toggleUserActive(uid, nextState) {
+  await fetch(`/api/users/${uid}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_active: nextState }),
+  });
+  loadUsers();
+}
+
+const newUserForm = document.getElementById("newUserForm");
+if (newUserForm) {
+  newUserForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: document.getElementById("nuUsername").value,
+        full_name: document.getElementById("nuFullname").value,
+        password: document.getElementById("nuPassword").value,
+        role: document.getElementById("nuRole").value,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      alert(d.error || "Erreur");
+      return;
+    }
+    e.target.reset();
+    loadUsers();
+  });
+}
+
+// Initial boot
+loadDashboard();
+loadProjects();

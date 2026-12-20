@@ -1,0 +1,28 @@
+{
+"type": "FeatureCollection",
+"name": "Zones_interventions_2025",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32628" } },
+"features": [
+{"type":"Feature","properties":{"REG":"Kolda","DEPT":"Medina Yoro Foulah","CAV":"Médina Yoro Foulah","CCRCA":"Médina Yoro Foulah","COD_REG":"10","COD_DEPT":"3","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[530717.017613258794881,1469458.937232627999038]}},
+{"type":"Feature","properties":{"REG":"Kolda","DEPT":"Kolda","CAV":"Kolda","CCRCA":"Kolda","COD_REG":"10","COD_DEPT":"1","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[506090.567208854714409,1425331.469597982242703]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Bounkiling","CAV":"Bona","CCRCA":"Bona","COD_REG":"14","COD_DEPT":"2","COD_CAV":"202","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[407609.060756025894079,1438318.522688600933179]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Bounkiling","CAV":"Bounkiling","CCRCA":"Bounkiling","COD_REG":"14","COD_DEPT":"2","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[424042.179993735451717,1442059.378503642510623]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Bounkiling","CAV":"Diaroumé","CCRCA":"Diaroumé","COD_REG":"14","COD_DEPT":"2","COD_CAV":"203","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[433282.039308474457357,1433786.690010101767257]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Bounkiling","CAV":"Diaroumé","CCRCA":"Faoune","COD_REG":"14","COD_DEPT":"2","COD_CAV":"203","COD_CCRCA":"03"},"geometry":{"type":"Point","coordinates":[437815.664113159407862,1451230.232338326750323]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Bounkiling","CAV":"Médina Wandifa","CCRCA":"Médina Wandifa","COD_REG":"14","COD_DEPT":"2","COD_CAV":"102","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[430619.035281807708088,1442477.633564172079787]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Goudomp","CAV":"Djibanar","CCRCA":"Djibanar","COD_REG":"14","COD_DEPT":"3","COD_CAV":"201","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[407886.88946695177583,1382753.522957258392125]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Goudomp","CAV":"Djibanar","CCRCA":"Simbandi Balante","COD_REG":"14","COD_DEPT":"3","COD_CAV":"201","COD_CCRCA":"04"},"geometry":{"type":"Point","coordinates":[420292.538699553115293,1383920.670660260599107]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Goudomp","CAV":"Goudomp","CCRCA":"Goudomp","COD_REG":"14","COD_DEPT":"3","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[404639.940538941125851,1390444.117192125879228]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Goudomp","CAV":"Karantaba","CCRCA":"Sandiniéry","COD_REG":"14","COD_DEPT":"3","COD_CAV":"202","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[451911.139835513487924,1411163.977484992705286]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Diendé","CCRCA":"Diendé","COD_REG":"14","COD_DEPT":"1","COD_CAV":"201","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[435873.467518930032384,1412912.413738201372325]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Djibabouya","CCRCA":"Djibabouya","COD_REG":"14","COD_DEPT":"1","COD_CAV":"202","COD_CCRCA":"03"},"geometry":{"type":"Point","coordinates":[398253.859474251279607,1418147.067843408323824]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Djibabouya","CCRCA":"Sansamba","COD_REG":"14","COD_DEPT":"1","COD_CAV":"202","COD_CCRCA":"02"},"geometry":{"type":"Point","coordinates":[409542.630215422541369,1418489.276359711540863]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Djirédji","CCRCA":"Bambali","COD_REG":"14","COD_DEPT":"1","COD_CAV":"203","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[430733.976709707698319,1397828.29697391926311]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Djirédji","CCRCA":"Djirédji","COD_REG":"14","COD_DEPT":"1","COD_CAV":"203","COD_CCRCA":"02"},"geometry":{"type":"Point","coordinates":[410329.760748973349109,1399131.703985336003825]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Marsassoum","CCRCA":"Marsassoum","COD_REG":"14","COD_DEPT":"1","COD_CAV":"102","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[394185.253802975581493,1418366.740678081521764]}},
+{"type":"Feature","properties":{"REG":"Sédhiou","DEPT":"Sédhiou","CAV":"Sédhiou","CCRCA":"Sédhiou","COD_REG":"14","COD_DEPT":"1","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[439037.08205928717507,1403991.21490793209523]}},
+{"type":"Feature","properties":{"REG":"Ziguinchor","DEPT":"Bignona","CAV":"Tendouck","CCRCA":"Kagnobon","COD_REG":"02","COD_DEPT":"1","COD_CAV":"202","COD_CCRCA":"02"},"geometry":{"type":"Point","coordinates":[350809.313499065290671,1418329.110226962948218]}},
+{"type":"Feature","properties":{"REG":"Ziguinchor","DEPT":"Oussouye","CAV":"Cabrousse","CCRCA":"île de Carabane","COD_REG":"02","COD_DEPT":"2","COD_CAV":"201","COD_CCRCA":"01"},"geometry":{"type":"Point","coordinates":[313732.261857295758091,1377375.756129581714049]}},
+{"type":"Feature","properties":{"REG":"Ziguinchor","DEPT":"Ziguinchor","CAV":"Ziguinchor","CCRCA":"Ziguinchor","COD_REG":"02","COD_DEPT":"3","COD_CAV":"101","COD_CCRCA":"00"},"geometry":{"type":"Point","coordinates":[361671.157648864202201,1389230.567384029272944]}}
+]
+}

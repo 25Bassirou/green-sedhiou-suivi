@@ -1,0 +1,24 @@
+{
+"type": "FeatureCollection",
+"name": "Zones_interventions_2026",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32628" } },
+"features": [
+{"type":"Feature","properties":{"REGION":"DAKAR","DEPARTEMEN":"DAKAR","CAV":"VILLE DE DAKAR","CACRV":"MERMOZ/ SACRE -COEUR","LOCALITE":"Dakar","X_COORD":234742.720963,"Y_COORD":1627385.9223199999},"geometry":{"type":"Point","coordinates":[234742.720963,1627385.92231999989599]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Bacoum","X_COORD":438519.00000000006,"Y_COORD":1406606.9999800001},"geometry":{"type":"Point","coordinates":[438519.0,1406606.99998]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DJIREDJI","CACRV":"BAMBALI","LOCALITE":"Bouno","X_COORD":435892.49974300002,"Y_COORD":1392233.6763599999},"geometry":{"type":"Point","coordinates":[435892.499743000022136,1392233.67636]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Diendé","X_COORD":439494.88725900004,"Y_COORD":1414090.79272},"geometry":{"type":"Point","coordinates":[439494.887258999980986,1414090.79272]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"GOUDOMP","CAV":"DJIBANAR","CACRV":"DJIBANAR","LOCALITE":"Djibanar","X_COORD":412165.90984400001,"Y_COORD":1386831.8853500001},"geometry":{"type":"Point","coordinates":[412165.909844,1386831.885350000113249]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DJIREDJI","CACRV":"DJIREDJI","LOCALITE":"Djirédji","X_COORD":416458.70422000001,"Y_COORD":1395270.0842500001},"geometry":{"type":"Point","coordinates":[416458.704220000014175,1395270.08425]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Kounayan Diola","X_COORD":438392.99999999994,"Y_COORD":1408474.9999800001},"geometry":{"type":"Point","coordinates":[438393.0,1408474.99998]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Kounayan Mancagne","X_COORD":438288.0,"Y_COORD":1409927.9999800001},"geometry":{"type":"Point","coordinates":[438288.0,1409927.99998]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Kounayan Manding","X_COORD":439996.99999999994,"Y_COORD":1411450.9999800001},"geometry":{"type":"Point","coordinates":[439997.0,1411450.99998]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Madina Findiféto","X_COORD":442586.19828499999,"Y_COORD":1415787.6772499999},"geometry":{"type":"Point","coordinates":[442586.198285,1415787.67725]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Séfa","X_COORD":440195.39671399997,"Y_COORD":1413690.2662800003},"geometry":{"type":"Point","coordinates":[440195.396713999973144,1413690.26628]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"DIENDE","LOCALITE":"Sitaba","X_COORD":443141.41665199999,"Y_COORD":1418996.3339800001},"geometry":{"type":"Point","coordinates":[443141.416651999985334,1418996.333980000112206]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"GOUDOMP","CAV":"DJIBANAR","CACRV":"Djibanar","LOCALITE":"Goudomp","X_COORD":404948.99999999994,"Y_COORD":1390017.0},"geometry":{"type":"Point","coordinates":[404949.0,1390017.0]}},
+{"type":"Feature","properties":{"REGION":"KOLDA","DEPARTEMEN":"KOLDA","CAV":"","CACRV":"Sare Bidji","LOCALITE":"Kolda","X_COORD":506251.000122,"Y_COORD":1425095.00012},"geometry":{"type":"Point","coordinates":[506251.000122,1425095.00012]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"DIENDE","CACRV":"Bambali","LOCALITE":"Sédhiou","X_COORD":439499.00000000006,"Y_COORD":1404640.0},"geometry":{"type":"Point","coordinates":[439499.0,1404640.0]}},
+{"type":"Feature","properties":{"REGION":"ZIGUINCHOR","DEPARTEMEN":"ZIGUINCHOR","CAV":null,"CACRV":"Niaguiss","LOCALITE":"Ziguinchor","X_COORD":361682.000122,"Y_COORD":1391113.00012},"geometry":{"type":"Point","coordinates":[361682.000122,1391113.00012]}},
+{"type":"Feature","properties":{"REGION":"SEDHIOU","DEPARTEMEN":"SEDHIOU","CAV":"Djirédji","CACRV":"Bambali","LOCALITE":"îLe du Diable","X_COORD":null,"Y_COORD":null},"geometry":{"type":"Point","coordinates":[440516.911642676743213,1408308.697529159020633]}}
+]
+}

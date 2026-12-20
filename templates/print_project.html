@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fiche Projet — {{ project.code }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print { .no-print { display: none !important; } body { background: white !important; } }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 p-6">
+  <div class="max-w-4xl mx-auto bg-white p-8 rounded-xl shadow-sm">
+    <div class="no-print flex justify-between items-center mb-6 pb-4 border-b">
+      <a href="/" class="text-sm text-emerald-700 font-semibold hover:underline">← Retour à la plateforme</a>
+      <button onclick="window.print()" class="bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-emerald-800">
+        Imprimer / PDF
+      </button>
+    </div>
+
+    <div class="border-b-2 border-emerald-700 pb-4 mb-6">
+      <div class="flex justify-between items-start gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Green Sédhiou • Fiche Projet {{ project.year }}</span>
+          <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ project.title }}</h1>
+          <p class="text-xs text-slate-500 mt-1">Code : <strong>{{ project.code }}</strong> • Programme : {{ project.phase_or_program or '—' }} • Source : {{ project.source_report or '—' }}</p>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">{{ project.status }}</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
+      <div class="bg-slate-50 p-4 rounded-lg border">
+        <div class="text-xs text-slate-500 uppercase font-semibold">Budget & Exécution</div>
+        <div class="mt-1 font-bold text-lg text-emerald-800">
+          {{ "{:,.0f}".format(project.budget_planned_fcfa).replace(",", " ") ~ " FCFA" if project.budget_planned_fcfa else "Non mentionné" }}
+        </div>
+        <div class="text-xs text-slate-600 mt-1">
+          Décaissé : {{ "{:,.0f}".format(project.budget_disbursed_fcfa).replace(",", " ") ~ " FCFA" if project.budget_disbursed_fcfa else "—" }} • Exécution : {{ project.execution_rate_pct or 0 }} %
+        </div>
+        {% if project.budget_note %}<div class="text-xs text-slate-500 mt-1 italic">{{ project.budget_note }}</div>{% endif %}
+      </div>
+      <div class="bg-slate-50 p-4 rounded-lg border">
+        <div class="text-xs text-slate-500 uppercase font-semibold">Impact & Bénéficiaires</div>
+        <div class="mt-1 font-bold text-lg text-emerald-800">
+          {{ "{:,.0f}".format(project.beneficiaries_total).replace(",", " ") ~ " bénéficiaires" if project.beneficiaries_total else "Inclus au bilan annuel" }}
+        </div>
+        <div class="text-xs text-slate-600 mt-1">
+          Mangrove : {{ project.mangroves_ha or 0 }} ha ({{ project.propagules_count or 0 }} propagules) • Plants : {{ project.plants_count or 0 }} • Foyers : {{ project.improved_stoves_count or 0 }}
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-6 text-sm">
+      <h2 class="font-bold text-emerald-900 mb-1">Zones d'intervention</h2>
+      <p class="bg-emerald-50/60 border border-emerald-200 p-3 rounded-lg text-slate-700">{{ project.zones_text or project.region_scope }}</p>
+    </div>
+
+    <div class="mb-6 text-sm">
+      <h2 class="font-bold text-emerald-900 mb-1">Description</h2>
+      <p class="text-slate-700">{{ project.description or '—' }}</p>
+    </div>
+
+    <div class="mb-6">
+      <h2 class="text-sm font-bold text-emerald-900 mb-2">Activités menées ({{ activities|length }})</h2>
+      {% if activities %}
+      <table class="w-full text-xs border-collapse border border-slate-300">
+        <thead class="bg-emerald-800 text-white">
+          <tr>
+            <th class="border p-2 text-left">Activité</th>
+            <th class="border p-2 text-left">Catégorie</th>
+            <th class="border p-2 text-left">Localité</th>
+            <th class="border p-2 text-right">Réalisé / Cible</th>
+            <th class="border p-2 text-right">Participants</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in activities %}
+          <tr class="odd:bg-white even:bg-slate-50">
+            <td class="border p-2 font-medium">{{ a.title }}</td>
+            <td class="border p-2">{{ a.category }}</td>
+            <td class="border p-2">{{ a.locality or a.commune or '—' }}</td>
+            <td class="border p-2 text-right">{{ a.achieved_value or '—' }} / {{ a.target_value or '—' }} {{ a.unit or '' }}</td>
+            <td class="border p-2 text-right">{{ a.participants_count or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-xs text-slate-500 italic">Aucune activité détaillée saisie.</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <h2 class="text-sm font-bold text-emerald-900 mb-2">Partenaires associés ({{ partners|length }})</h2>
+      <ul class="text-xs space-y-1 list-disc pl-5">
+        {% for part in partners %}
+        <li><strong>{{ part.partner_name }}</strong> ({{ part.partner_type }}){% if part.contribution_fcfa %} — {{ "{:,.0f}".format(part.contribution_fcfa).replace(",", " ") }} FCFA{% endif %}{% if part.notes %} : {{ part.notes }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
