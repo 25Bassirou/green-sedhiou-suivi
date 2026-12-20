@@ -1210,12 +1210,12 @@ if active_section == "map":
                 p = feat["properties"]
                 folium.CircleMarker(
                     location=[lat, lon],
-                    radius=9.5,
+                    radius=7,
                     color="#78350f",
                     weight=2,
                     fill=True,
                     fill_color="#f59e0b",
-                    fill_opacity=0.85,
+                    fill_opacity=0.88,
                     tooltip=f"🟠 2025 : {p.get('ccrca')} ({p.get('nb_activites', 0)} act.)",
                     popup=folium.Popup(build_site_popup_html(p, "zones_2025"), max_width=360),
                 ).add_to(m)
@@ -1226,7 +1226,7 @@ if active_section == "map":
                 p = feat["properties"]
                 folium.CircleMarker(
                     location=[lat, lon],
-                    radius=6,
+                    radius=7,
                     color="#ffffff",
                     weight=2,
                     fill=True,
