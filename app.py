@@ -307,6 +307,17 @@ def api_dashboard():
         )
         top_partners = [serialize_row(r) for r in cur.fetchall()]
 
+        cur.execute(
+            f"""
+            SELECT code, title, year, beneficiaries_total, women_pct, youth_pct
+            FROM projects
+            {where_sql}
+            ORDER BY COALESCE(beneficiaries_total, -1) DESC, year DESC, id ASC;
+            """,
+            params,
+        )
+        benef_by_project = [serialize_row(r) for r in cur.fetchall() if r["beneficiaries_total"] is not None]
+
         cur.execute("SELECT COUNT(DISTINCT partner_name) AS total_partners FROM project_partners;")
         partner_cnt = cur.fetchone()["total_partners"]
 
@@ -329,6 +340,7 @@ def api_dashboard():
                 "total_activities": act_cnt,
             },
             "by_year": by_year,
+            "beneficiaries_by_project": benef_by_project,
             "top_partners": top_partners,
         }
     )

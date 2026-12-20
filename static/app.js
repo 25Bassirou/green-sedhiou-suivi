@@ -4,6 +4,8 @@ const IS_ADMIN = USER.role === "admin";
 
 let budgetChart = null;
 let mangroveChart = null;
+let projectBenefChart = null;
+let annualBenefChart = null;
 let mapInstance = null;
 const sigLayers = {};
 const sigGeoJsonCache = {};
@@ -158,10 +160,10 @@ async function loadDashboard() {
     )
     .join("");
 
-  renderCharts(data.by_year);
+  renderCharts(data.by_year, data.beneficiaries_by_project || [], data.annual_summaries || []);
 }
 
-function renderCharts(byYear) {
+function renderCharts(byYear, benefByProj, annualRows) {
   const labels = byYear.map((r) => r.year);
   const planned = byYear.map((r) => Math.round(r.planned_fcfa));
   const disbursed = byYear.map((r) => Math.round(r.disbursed_fcfa));
@@ -198,6 +200,50 @@ function renderCharts(byYear) {
         y: { type: "linear", position: "left", title: { display: true, text: "Hectares" } },
         y1: { type: "linear", position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Propagules" } },
       },
+    },
+  });
+
+  if (projectBenefChart) projectBenefChart.destroy();
+  projectBenefChart = new Chart(document.getElementById("chartProjectBenef"), {
+    type: "bar",
+    data: {
+      labels: benefByProj.map((p) => `[${p.year}] ${p.title.length > 36 ? p.title.slice(0, 35) + "…" : p.title}`),
+      datasets: [
+        {
+          label: "Bénéficiaires directs",
+          data: benefByProj.map((p) => p.beneficiaries_total),
+          backgroundColor: ["#047857", "#059669", "#0d9488", "#14b8a6", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0"],
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } },
+    },
+  });
+
+  if (annualBenefChart) annualBenefChart.destroy();
+  annualBenefChart = new Chart(document.getElementById("chartAnnualBenef"), {
+    type: "bar",
+    data: {
+      labels: annualRows.map((a) => a.year),
+      datasets: [
+        {
+          label: "Bénéficiaires directs (bilans officiels)",
+          data: annualRows.map((a) => a.beneficiaries_official || 0),
+          backgroundColor: "#0d9488",
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } },
     },
   });
 }

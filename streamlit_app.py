@@ -890,6 +890,58 @@ with tab_dash:
         fig_m.update_yaxes(title_text="Propagules", secondary_y=True)
         st.plotly_chart(fig_m, use_container_width=True)
 
+    col_b1, col_b2 = st.columns(2)
+    with col_b1:
+        df_ben_p = df_proj_view[df_proj_view["beneficiaries_total"].notna() & (df_proj_view["beneficiaries_total"].fillna(0) > 0)].copy()
+        if not df_ben_p.empty:
+            df_ben_p["label"] = df_ben_p.apply(
+                lambda r: f"[{r['year']}] {r['title'][:36]}…" if len(str(r["title"])) > 36 else f"[{r['year']}] {r['title']}",
+                axis=1,
+            )
+            df_ben_p = df_ben_p.sort_values("beneficiaries_total", ascending=True)
+            fig_bp = px.bar(
+                df_ben_p,
+                x="beneficiaries_total",
+                y="label",
+                orientation="h",
+                text="beneficiaries_total",
+                title="👥 Bénéficiaires directs par projet (effectifs ventilés)",
+                labels={"beneficiaries_total": "Bénéficiaires", "label": ""},
+                color="year",
+                color_discrete_sequence=px.colors.sequential.Emrld_r,
+            )
+            fig_bp.update_traces(texttemplate="%{text:,}", textposition="outside")
+            fig_bp.update_layout(
+                height=380,
+                paper_bgcolor="rgba(255,255,255,0.9)",
+                plot_bgcolor="rgba(255,255,255,0)",
+                margin=dict(l=10, r=45, t=50, b=20),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_bp, use_container_width=True)
+            st.caption("ℹ️ Les 5 projets 2025 (20 750 bénéficiaires) et SENEYA 2026 (inclus dans les 8 136 bénéficiaires 2026) figurent au bilan annuel consolidé ci-contre.")
+        else:
+            st.info("ℹ️ Pour la période sélectionnée, les bénéficiaires sont consolidés au bilan annuel ci-contre (sans ventilation par projet dans les rapports).")
+
+    with col_b2:
+        fig_ba = px.bar(
+            df_ann,
+            x="year",
+            y="beneficiaries_official",
+            text="beneficiaries_official",
+            title="📊 Bénéficiaires officiels consolidés par année (2022–2026)",
+            labels={"year": "Année", "beneficiaries_official": "Bénéficiaires"},
+            color_discrete_sequence=["#0d9488"],
+        )
+        fig_ba.update_traces(texttemplate="%{text:,}", textposition="outside")
+        fig_ba.update_layout(
+            height=380,
+            paper_bgcolor="rgba(255,255,255,0.9)",
+            plot_bgcolor="rgba(255,255,255,0)",
+            margin=dict(l=20, r=20, t=50, b=20),
+        )
+        st.plotly_chart(fig_ba, use_container_width=True)
+
     col_g3, col_g4 = st.columns([2, 1])
     with col_g3:
         st.markdown("#### 📋 Bilans annuels officiels (rapports 2022–2026)")
