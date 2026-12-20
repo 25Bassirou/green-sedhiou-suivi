@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from config import DATA_DIR
 from db import db_cursor, init_schema
+from geo_utils import compute_locality_links
 
 
 def _load_geojson(filename: str):
@@ -172,10 +173,68 @@ def import_all_vectors(force: bool = False) -> dict:
     return stats
 
 
+def sync_zone_activities_pg() -> dict:
+    """Synchronize attribute table columns (projets/activites) on PostGIS point tables."""
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("SELECT id, code, title, year, zones_text, description FROM projects ORDER BY year DESC, id ASC;")
+        projects = cur.fetchall()
+        cur.execute("SELECT id, project_id, title, category, locality, commune, notes FROM activities ORDER BY id ASC;")
+        activities = cur.fetchall()
+
+        cur.execute("SELECT id, ccrca FROM sig_zones_intervention_2025;")
+        z25 = cur.fetchall()
+        for row in z25:
+            links = compute_locality_links([row["ccrca"]], projects, activities)
+            cur.execute(
+                """
+                UPDATE sig_zones_intervention_2025
+                SET nb_projets = %s,
+                    nb_activites = %s,
+                    annees_intervention = %s,
+                    projets_associes = %s,
+                    activites_menees = %s
+                WHERE id = %s;
+                """,
+                (
+                    links["nb_projets"],
+                    links["nb_activites"],
+                    links["annees_intervention"],
+                    links["projets_associes"],
+                    links["activites_menees"],
+                    row["id"],
+                ),
+            )
+
+        cur.execute("SELECT id, localite FROM sig_zones_intervention_2026;")
+        z26 = cur.fetchall()
+        for row in z26:
+            links = compute_locality_links([row["localite"]], projects, activities)
+            cur.execute(
+                """
+                UPDATE sig_zones_intervention_2026
+                SET nb_projets = %s,
+                    nb_activites = %s,
+                    annees_intervention = %s,
+                    projets_associes = %s,
+                    activites_menees = %s
+                WHERE id = %s;
+                """,
+                (
+                    links["nb_projets"],
+                    links["nb_activites"],
+                    links["annees_intervention"],
+                    links["projets_associes"],
+                    links["activites_menees"],
+                    row["id"],
+                ),
+            )
+    return {"z25_updated": len(z25), "z26_updated": len(z26)}
+
+
 if __name__ == "__main__":
     import sys
     force_flag = "--force" in sys.argv
     res = import_all_vectors(force=force_flag)
-    print("Import PostGIS terminé :")
-    for k, v in res.items():
-        print(f"  - {k}: {v}")
+    sync_res = sync_zone_activities_pg()
+    print("Import PostGIS terminé :", res)
+    print("Synchronisation table attributaire :", sync_res)

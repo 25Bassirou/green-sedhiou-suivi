@@ -233,6 +233,40 @@
             <div id="sigMap" class="rounded-lg w-full"></div>
           </div>
         </div>
+
+        <!-- Table attributaire des points SIG -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">📋 Table attributaire des points SIG (Localités ↔ Projets &amp; Activités)</h3>
+              <p class="text-[11px] text-slate-500">Colonnes issues directement des tables PostGIS <code>sig_zones_intervention_2026</code> et <code>sig_zones_intervention_2025</code>.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <select id="attrLayerSelect" onchange="renderSigAttrTable()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+                <option value="zones_2026">Sites d'intervention 2026 (17)</option>
+                <option value="zones_2025">Zones d'intervention 2025 (21)</option>
+              </select>
+              <input id="attrSearchInput" oninput="renderSigAttrTable()" type="text" placeholder="Filtrer localité ou activité..."
+                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56 outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-emerald-900 text-white uppercase sticky top-0">
+                <tr>
+                  <th class="p-2.5">Localité / Zone</th>
+                  <th class="p-2.5">Commune / Dépt</th>
+                  <th class="p-2.5 text-center">Années</th>
+                  <th class="p-2.5 text-center">Projets</th>
+                  <th class="p-2.5 text-center">Activités</th>
+                  <th class="p-2.5">Activités menées dans la zone</th>
+                  <th class="p-2.5 text-center">Carte</th>
+                </tr>
+              </thead>
+              <tbody id="sigAttrTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 3: PROJECTS & ACTIVITIES -->

@@ -6,6 +6,7 @@ let budgetChart = null;
 let mangroveChart = null;
 let mapInstance = null;
 const sigLayers = {};
+const sigGeoJsonCache = {};
 let heatLayer = null;
 let heatEnabled = true;
 let allPartnersCache = [];
@@ -232,6 +233,7 @@ async function initMap() {
     loadSigLayer("zones_2026", true),
     reloadHeatmap(),
   ]);
+  renderSigAttrTable();
 }
 
 async function reloadHeatmap() {
@@ -274,6 +276,7 @@ async function loadSigLayer(name, addToMap = true) {
   }
   const res = await fetch(`/api/sig/layer/${name}`);
   const geojson = await res.json();
+  sigGeoJsonCache[name] = geojson;
 
   let layer;
   if (name === "zones_2026") {
@@ -282,7 +285,14 @@ async function loadSigLayer(name, addToMap = true) {
         L.circleMarker(latlng, { radius: 7, fillColor: "#059669", color: "#fff", weight: 2, fillOpacity: 0.92 }),
       onEachFeature: (f, l) => {
         const p = f.properties;
-        const html = `<b>Site 2026 : ${p.localite}</b><br>Commune/CACRV : ${p.cacrv}<br>Dépt : ${p.departement} (${p.region})`;
+        const acts = (p.activites_menees || "—").split(" | ").map((a) => `<li>• ${a}</li>`).join("");
+        const html = `
+          <div style="max-width:300px;font-size:12px;">
+            <b style="color:#065f46;font-size:13px;">📍 ${p.localite}</b><br>
+            <span>Commune/CACRV : ${p.cacrv} • Dépt : ${p.departement}</span><br>
+            <span>Années : <b>${p.annees_intervention || "—"}</b> (${p.nb_projets || 0} projet(s), ${p.nb_activites || 0} activité(s))</span>
+            <ul style="margin:6px 0 0 0;padding-left:0;list-style:none;max-height:130px;overflow-y:auto;">${acts}</ul>
+          </div>`;
         l.bindPopup(html);
         l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
       },
@@ -293,7 +303,14 @@ async function loadSigLayer(name, addToMap = true) {
         L.circleMarker(latlng, { radius: 6, fillColor: "#f59e0b", color: "#78350f", weight: 1.5, fillOpacity: 0.85 }),
       onEachFeature: (f, l) => {
         const p = f.properties;
-        const html = `<b>Zone 2025 : ${p.ccrca}</b><br>CAV : ${p.cav}<br>Dépt : ${p.dept} (${p.reg})`;
+        const acts = (p.activites_menees || "—").split(" | ").map((a) => `<li>• ${a}</li>`).join("");
+        const html = `
+          <div style="max-width:300px;font-size:12px;">
+            <b style="color:#92400e;font-size:13px;">🟠 Zone 2025 : ${p.ccrca}</b><br>
+            <span>CAV : ${p.cav} • Dépt : ${p.dept} (${p.reg})</span><br>
+            <span>Années : <b>${p.annees_intervention || "—"}</b> (${p.nb_projets || 0} projet(s), ${p.nb_activites || 0} activité(s))</span>
+            <ul style="margin:6px 0 0 0;padding-left:0;list-style:none;max-height:130px;overflow-y:auto;">${acts}</ul>
+          </div>`;
         l.bindPopup(html);
         l.on("click", () => (document.getElementById("sigClickInfo").innerHTML = html));
       },
@@ -348,6 +365,55 @@ function zoomTo(target) {
   else if (target === "bouno" && sigLayers["zone_bouno"]) mapInstance.fitBounds(sigLayers["zone_bouno"].getBounds(), { maxZoom: 15 });
   else if (target === "casamance") mapInstance.setView([12.72, -15.55], 9);
   else if (target === "senegal") mapInstance.setView([14.4, -14.5], 7);
+}
+
+function zoomToFeaturePoint(lon, lat, label, htmlInfo) {
+  if (!mapInstance) return;
+  mapInstance.setView([lat, lon], 13);
+  if (htmlInfo) {
+    document.getElementById("sigClickInfo").innerHTML = htmlInfo;
+    L.popup().setLatLng([lat, lon]).setContent(htmlInfo).openOn(mapInstance);
+  }
+}
+
+function renderSigAttrTable() {
+  const layerName = document.getElementById("attrLayerSelect")?.value || "zones_2026";
+  const q = (document.getElementById("attrSearchInput")?.value || "").trim().toLowerCase();
+  const fc = sigGeoJsonCache[layerName];
+  const tbody = document.getElementById("sigAttrTableBody");
+  if (!tbody || !fc || !fc.features) return;
+
+  const rows = fc.features.filter((f) => {
+    if (!q) return true;
+    const p = f.properties || {};
+    const txt = `${p.localite || p.ccrca || ""} ${p.cacrv || p.cav || ""} ${p.departement || p.dept || ""} ${p.activites_menees || ""} ${p.projets_associes || ""}`.toLowerCase();
+    return txt.includes(q);
+  });
+
+  tbody.innerHTML = rows
+    .map((f) => {
+      const p = f.properties || {};
+      const coords = (f.geometry || {}).coordinates || [0, 0];
+      const name = p.localite || p.ccrca || "—";
+      const admin = layerName === "zones_2026" ? `${p.cacrv || "—"} (${p.departement || ""})` : `${p.cav || "—"} (${p.dept || ""})`;
+      const actsPreview = (p.activites_menees || "—").split(" | ").slice(0, 3).join("<br>• ");
+      const fullHtml = `<b>📍 ${name}</b><br>${admin}<br>Années : <b>${p.annees_intervention || "—"}</b><br>${(p.activites_menees || "").split(" | ").map((x) => "• " + x).join("<br>")}`;
+      const safeHtml = fullHtml.replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+      return `
+        <tr class="hover:bg-emerald-50/40 align-top">
+          <td class="p-2.5 font-bold text-slate-900">${name}</td>
+          <td class="p-2.5 text-slate-600">${admin}</td>
+          <td class="p-2.5 text-center whitespace-nowrap">${p.annees_intervention || "—"}</td>
+          <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">${p.nb_projets || 0}</span></td>
+          <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold">${p.nb_activites || 0}</span></td>
+          <td class="p-2.5 text-slate-700 max-w-md">${actsPreview ? "• " + actsPreview : "—"}</td>
+          <td class="p-2.5 text-center">
+            <button onclick='zoomToFeaturePoint(${coords[0]}, ${coords[1]}, "", "${safeHtml}")'
+              class="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Zoom</button>
+          </td>
+        </tr>`;
+    })
+    .join("");
 }
 
 // ---------------------------------------------------------------------------

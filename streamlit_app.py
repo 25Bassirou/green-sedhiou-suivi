@@ -21,7 +21,8 @@ from streamlit_folium import st_folium
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import BASE_DIR, Config
-from geo_utils import compute_heatmap_points, load_geojson_wgs84
+from geo_utils import compute_heatmap_points, enrich_geojson_points, load_geojson_wgs84
+from import_vectors import sync_zone_activities_pg
 from seed_projects import ANNUAL_SUMMARIES, PROJECTS_SEED, USERS_SEED
 
 st.set_page_config(
@@ -464,8 +465,8 @@ def get_sig_geojson(layer_name: str):
                     WHERE reg.reg IN ('Sédhiou', 'Ziguinchor', 'Kolda') AND ST_Intersects(r.geom, reg.geom)
                 )
             """,
-            "zones_2025": "SELECT id, reg, dept, cav, ccrca, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2025",
-            "zones_2026": "SELECT id, region, departement, cav, cacrv, localite, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2026",
+            "zones_2025": "SELECT id, reg, dept, cav, ccrca, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2025 ORDER BY id ASC",
+            "zones_2026": "SELECT id, region, departement, cav, cacrv, localite, nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees, ST_AsGeoJSON(geom)::text AS g FROM sig_zones_intervention_2026 ORDER BY id ASC",
             "zone_bouno": "SELECT id, feature_id, surface_ha, ROUND((ST_Area(geom::geography)/10000.0)::numeric, 2) AS area_postgis_ha, ST_AsGeoJSON(geom)::text AS g FROM sig_zone_bouno",
         }
         rows = run_query(queries[layer_name])
@@ -487,7 +488,12 @@ def get_sig_geojson(layer_name: str):
         "zones_2026": "Zones_interventions_2026.geojson",
         "zone_bouno": "Zone_Bouno.geojson",
     }
-    return load_geojson_wgs84(mapping[layer_name])
+    fc = load_geojson_wgs84(mapping[layer_name])
+    if layer_name in ("zones_2025", "zones_2026"):
+        projs = run_query("SELECT id, code, title, year, zones_text, description FROM projects ORDER BY year DESC")
+        acts = run_query("SELECT id, project_id, title, category, locality, commune, notes FROM activities ORDER BY id ASC")
+        fc["features"] = enrich_geojson_points(fc["features"], layer_name, projs, acts)
+    return fc
 
 
 def fmt_fcfa(v) -> str:
@@ -878,6 +884,7 @@ with tab_map:
             for feat in get_sig_geojson("zones_2025")["features"]:
                 lon, lat = feat["geometry"]["coordinates"]
                 p = feat["properties"]
+                acts_html = "<br>• ".join((p.get("activites_menees") or "—").split(" | ")[:4])
                 folium.CircleMarker(
                     location=[lat, lon],
                     radius=6,
@@ -886,13 +893,18 @@ with tab_map:
                     fill=True,
                     fill_color="#f59e0b",
                     fill_opacity=0.88,
-                    popup=f"<b>Zone 2025 : {p.get('ccrca')}</b><br>Dépt : {p.get('dept')} ({p.get('reg')})",
+                    popup=folium.Popup(
+                        f"<b>Zone 2025 : {p.get('ccrca')}</b><br>Dépt : {p.get('dept')} ({p.get('reg')})<br>"
+                        f"Années : <b>{p.get('annees_intervention', '—')}</b> ({p.get('nb_projets', 0)} projets, {p.get('nb_activites', 0)} act.)<br>• {acts_html}",
+                        max_width=320,
+                    ),
                 ).add_to(m)
 
         if show_z26:
             for feat in get_sig_geojson("zones_2026")["features"]:
                 lon, lat = feat["geometry"]["coordinates"]
                 p = feat["properties"]
+                acts_html = "<br>• ".join((p.get("activites_menees") or "—").split(" | ")[:4])
                 folium.CircleMarker(
                     location=[lat, lon],
                     radius=7.5,
@@ -901,7 +913,11 @@ with tab_map:
                     fill=True,
                     fill_color="#059669",
                     fill_opacity=0.95,
-                    popup=f"<b>Site 2026 : {p.get('localite')}</b><br>Commune : {p.get('cacrv')}<br>Dépt : {p.get('departement')}",
+                    popup=folium.Popup(
+                        f"<b>Site 2026 : {p.get('localite')}</b><br>Commune : {p.get('cacrv')} ({p.get('departement')})<br>"
+                        f"Années : <b>{p.get('annees_intervention', '—')}</b> ({p.get('nb_projets', 0)} projets, {p.get('nb_activites', 0)} act.)<br>• {acts_html}",
+                        max_width=320,
+                    ),
                 ).add_to(m)
 
         if show_heat:
@@ -928,6 +944,31 @@ with tab_map:
 
         folium.LayerControl().add_to(m)
         st_folium(m, width=None, height=580, returned_objects=[])
+
+    st.markdown("---")
+    st.subheader("📋 Table attributaire des points SIG (Localités ↔ Projets & Activités)")
+    attr_choice = st.selectbox(
+        "Couche à inspecter :",
+        ["Sites d'intervention 2026 (17 points)", "Zones d'intervention 2025 (21 points)"],
+    )
+    attr_key = "zones_2026" if "2026" in attr_choice else "zones_2025"
+    attr_feats = get_sig_geojson(attr_key)["features"]
+    attr_rows = []
+    for f in attr_feats:
+        p = f["properties"]
+        attr_rows.append(
+            {
+                "Localité / Zone": p.get("localite") or p.get("ccrca"),
+                "Commune / CAV": p.get("cacrv") or p.get("cav"),
+                "Département": p.get("departement") or p.get("dept"),
+                "Années": p.get("annees_intervention"),
+                "Nb Projets": p.get("nb_projets"),
+                "Nb Activités": p.get("nb_activites"),
+                "Projets associés": p.get("projets_associes"),
+                "Activités menées": p.get("activites_menees"),
+            }
+        )
+    st.dataframe(pd.DataFrame(attr_rows), use_container_width=True, hide_index=True)
 
 # ---------------------------------------------------------------------------
 # TAB 3: PROJECTS & ACTIVITIES
@@ -1024,6 +1065,9 @@ with tab_proj:
                                 fetch=False,
                                 commit=True,
                             )
+                            if detect_backend() == "postgres":
+                                sync_zone_activities_pg()
+                            st.cache_data.clear()
                             st.success("Activité ajoutée !")
                             st.rerun()
 
@@ -1052,6 +1096,9 @@ with tab_proj:
                             fetch=False,
                             commit=True,
                         )
+                        if detect_backend() == "postgres":
+                            sync_zone_activities_pg()
+                        st.cache_data.clear()
                         st.success("Projet créé !")
                         st.rerun()
 

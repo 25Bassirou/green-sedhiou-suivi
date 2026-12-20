@@ -15,7 +15,7 @@ from config import Config
 from db import db_cursor, get_connection, init_schema
 from exports import build_excel_workbook, build_projects_csv
 from geo_utils import compute_heatmap_points
-from import_vectors import import_all_vectors
+from import_vectors import import_all_vectors, sync_zone_activities_pg
 from seed_projects import seed_all
 
 app = Flask(__name__)
@@ -36,6 +36,7 @@ def ensure_bootstrapped():
         init_schema()
         import_all_vectors(force=False)
         seed_all()
+        sync_zone_activities_pg()
         _BOOTSTRAPPED = True
     finally:
         try:
@@ -416,6 +417,7 @@ def api_create_project():
             ),
         )
         proj = serialize_row(cur.fetchone())
+    sync_zone_activities_pg()
     return jsonify({"project": proj}), 201
 
 
@@ -474,6 +476,7 @@ def api_update_project(pid: int):
         proj = cur.fetchone()
         if not proj:
             return jsonify({"error": "Projet introuvable"}), 404
+    sync_zone_activities_pg()
     return jsonify({"project": serialize_row(proj)})
 
 
@@ -484,6 +487,7 @@ def api_delete_project(pid: int):
         cur.execute("DELETE FROM projects WHERE id = %s RETURNING id;", (pid,))
         if not cur.fetchone():
             return jsonify({"error": "Projet introuvable"}), 404
+    sync_zone_activities_pg()
     return jsonify({"ok": True})
 
 
@@ -514,6 +518,7 @@ def api_add_activity(pid: int):
             ),
         )
         act = serialize_row(cur.fetchone())
+    sync_zone_activities_pg()
     return jsonify({"activity": act}), 201
 
 
@@ -524,6 +529,7 @@ def api_delete_activity(aid: int):
         cur.execute("DELETE FROM activities WHERE id = %s RETURNING id;", (aid,))
         if not cur.fetchone():
             return jsonify({"error": "Activité introuvable"}), 404
+    sync_zone_activities_pg()
     return jsonify({"ok": True})
 
 
@@ -681,16 +687,20 @@ def api_sig_layer(layer_name: str):
         fc = _fetch_geojson(
             """
             SELECT id, reg, dept, cav, ccrca, cod_reg, cod_dept,
+                   nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees,
                    ST_AsGeoJSON(geom)::json AS geojson
-            FROM sig_zones_intervention_2025;
+            FROM sig_zones_intervention_2025
+            ORDER BY id ASC;
             """
         )
     elif layer_name == "zones_2026":
         fc = _fetch_geojson(
             """
             SELECT id, region, departement, cav, cacrv, localite,
+                   nb_projets, nb_activites, annees_intervention, projets_associes, activites_menees,
                    ST_AsGeoJSON(geom)::json AS geojson
-            FROM sig_zones_intervention_2026;
+            FROM sig_zones_intervention_2026
+            ORDER BY id ASC;
             """
         )
     elif layer_name == "zone_bouno":

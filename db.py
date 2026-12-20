@@ -174,6 +174,11 @@ CREATE TABLE IF NOT EXISTS sig_zones_intervention_2025 (
     ccrca VARCHAR(120),
     cod_reg VARCHAR(20),
     cod_dept VARCHAR(20),
+    nb_projets INTEGER DEFAULT 0,
+    nb_activites INTEGER DEFAULT 0,
+    annees_intervention TEXT,
+    projets_associes TEXT,
+    activites_menees TEXT,
     geom GEOMETRY(Point, 4326)
 );
 
@@ -186,6 +191,11 @@ CREATE TABLE IF NOT EXISTS sig_zones_intervention_2026 (
     localite VARCHAR(150),
     x_coord DOUBLE PRECISION,
     y_coord DOUBLE PRECISION,
+    nb_projets INTEGER DEFAULT 0,
+    nb_activites INTEGER DEFAULT 0,
+    annees_intervention TEXT,
+    projets_associes TEXT,
+    activites_menees TEXT,
     geom GEOMETRY(Point, 4326)
 );
 
@@ -202,6 +212,18 @@ CREATE INDEX IF NOT EXISTS idx_sig_routes_geom ON sig_routes USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_sig_z2025_geom ON sig_zones_intervention_2025 USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_sig_z2026_geom ON sig_zones_intervention_2026 USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_sig_bouno_geom ON sig_zone_bouno USING GIST (geom);
+
+ALTER TABLE sig_zones_intervention_2025 ADD COLUMN IF NOT EXISTS nb_projets INTEGER DEFAULT 0;
+ALTER TABLE sig_zones_intervention_2025 ADD COLUMN IF NOT EXISTS nb_activites INTEGER DEFAULT 0;
+ALTER TABLE sig_zones_intervention_2025 ADD COLUMN IF NOT EXISTS annees_intervention TEXT;
+ALTER TABLE sig_zones_intervention_2025 ADD COLUMN IF NOT EXISTS projets_associes TEXT;
+ALTER TABLE sig_zones_intervention_2025 ADD COLUMN IF NOT EXISTS activites_menees TEXT;
+
+ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS nb_projets INTEGER DEFAULT 0;
+ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS nb_activites INTEGER DEFAULT 0;
+ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS annees_intervention TEXT;
+ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS projets_associes TEXT;
+ALTER TABLE sig_zones_intervention_2026 ADD COLUMN IF NOT EXISTS activites_menees TEXT;
 """
 
 
