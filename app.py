@@ -293,17 +293,22 @@ def api_dashboard():
         )
         by_year = [serialize_row(r) for r in cur.fetchall()]
 
+        partner_join_where = "JOIN projects p ON p.id = pp.project_id WHERE p.year = %s" if year_val else ""
+        act_join_where = "JOIN projects p ON p.id = a.project_id WHERE p.year = %s" if year_val else ""
+
         cur.execute(
-            """
-            SELECT partner_name,
-                   partner_type,
-                   COUNT(DISTINCT project_id) AS projects_count,
-                   COALESCE(SUM(contribution_fcfa), 0) AS total_fcfa
-            FROM project_partners
-            GROUP BY partner_name, partner_type
+            f"""
+            SELECT pp.partner_name,
+                   pp.partner_type,
+                   COUNT(DISTINCT pp.project_id) AS projects_count,
+                   COALESCE(SUM(pp.contribution_fcfa), 0) AS total_fcfa
+            FROM project_partners pp
+            {partner_join_where}
+            GROUP BY pp.partner_name, pp.partner_type
             ORDER BY total_fcfa DESC, projects_count DESC
             LIMIT 12;
-            """
+            """,
+            params,
         )
         top_partners = [serialize_row(r) for r in cur.fetchall()]
 
@@ -318,10 +323,24 @@ def api_dashboard():
         )
         benef_by_project = [serialize_row(r) for r in cur.fetchall() if r["beneficiaries_total"] is not None]
 
-        cur.execute("SELECT COUNT(DISTINCT partner_name) AS total_partners FROM project_partners;")
+        cur.execute(
+            f"""
+            SELECT COUNT(DISTINCT pp.partner_name) AS total_partners
+            FROM project_partners pp
+            {partner_join_where};
+            """,
+            params,
+        )
         partner_cnt = cur.fetchone()["total_partners"]
 
-        cur.execute("SELECT COUNT(*) AS total_activities FROM activities;")
+        cur.execute(
+            f"""
+            SELECT COUNT(*) AS total_activities
+            FROM activities a
+            {act_join_where};
+            """,
+            params,
+        )
         act_cnt = cur.fetchone()["total_activities"]
 
     # Official consolidated beneficiaries across selected years (avoids 2025/2026 double-count)

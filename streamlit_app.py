@@ -762,9 +762,13 @@ if year_filter != "Toutes (2022–2026)":
     yr = int(year_filter)
     df_proj_view = df_proj[df_proj["year"] == yr] if not df_proj.empty else df_proj
     df_ann_view = df_ann[df_ann["year"] == yr] if not df_ann.empty else df_ann
+    df_part_view = df_part[df_part["project_year"] == yr] if not df_part.empty else df_part
+    df_act_view = df_act[df_act["project_year"] == yr] if not df_act.empty else df_act
 else:
     df_proj_view = df_proj
     df_ann_view = df_ann
+    df_part_view = df_part
+    df_act_view = df_act
 
 # ---------------------------------------------------------------------------
 # Hero Header
@@ -837,7 +841,7 @@ if active_section == "dashboard":
     sum_prop = int(df_proj_view["propagules_count"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_stoves = int(df_proj_view["improved_stoves_count"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_bins = int(df_proj_view["eco_bins_count"].fillna(0).sum()) if not df_proj_view.empty else 0
-    distinct_partners = int(df_part["partner_name"].nunique()) if not df_part.empty else 0
+    distinct_partners = int(df_part_view["partner_name"].nunique()) if not df_part_view.empty else 0
 
     st.markdown(
         f"""
@@ -865,7 +869,7 @@ if active_section == "dashboard":
           <div class="gs-kpi" style="--accent:#0284c7;--icon-bg:#e0f2fe;">
             <div class="gs-kpi-top"><span class="gs-kpi-label">Équipements &amp; Partenaires</span><span class="gs-kpi-icon">🤝</span></div>
             <div class="gs-kpi-val">{distinct_partners} partenaires</div>
-            <div class="gs-kpi-sub">{sum_stoves} foyers • {sum_bins} poubelles • {len(df_act)} act.</div>
+            <div class="gs-kpi-sub">{sum_stoves} foyers • {sum_bins} poubelles • {len(df_act_view)} act.</div>
           </div>
         </div>
         """,
@@ -986,31 +990,34 @@ if active_section == "dashboard":
             hide_index=True,
         )
     with col_g4:
-        if not df_part.empty:
+        if not df_part_view.empty:
             fin_top = (
-                df_part[df_part["contribution_fcfa"].fillna(0) > 0]
+                df_part_view[df_part_view["contribution_fcfa"].fillna(0) > 0]
                 .groupby("partner_name", as_index=False)["contribution_fcfa"]
                 .sum()
                 .sort_values("contribution_fcfa", ascending=True)
                 .tail(7)
             )
-            fig_p = px.bar(
-                fin_top,
-                x="contribution_fcfa",
-                y="partner_name",
-                orientation="h",
-                title="Top Contributions Financières (FCFA)",
-                color_discrete_sequence=["#047857"],
-            )
-            fig_p.update_layout(
-                height=300,
-                paper_bgcolor="rgba(255,255,255,0.9)",
-                plot_bgcolor="rgba(255,255,255,0)",
-                margin=dict(l=10, r=15, t=45, b=10),
-                xaxis_title="",
-                yaxis_title="",
-            )
-            st.plotly_chart(fig_p, use_container_width=True)
+            if not fin_top.empty:
+                fig_p = px.bar(
+                    fin_top,
+                    x="contribution_fcfa",
+                    y="partner_name",
+                    orientation="h",
+                    title="Top Contributions Financières (FCFA)",
+                    color_discrete_sequence=["#047857"],
+                )
+                fig_p.update_layout(
+                    height=300,
+                    paper_bgcolor="rgba(255,255,255,0.9)",
+                    plot_bgcolor="rgba(255,255,255,0)",
+                    margin=dict(l=10, r=15, t=45, b=10),
+                    xaxis_title="",
+                    yaxis_title="",
+                )
+                st.plotly_chart(fig_p, use_container_width=True)
+            else:
+                st.info("Aucune contribution financière chiffrée enregistrée pour cette période.")
 
 def build_site_popup_html(p: dict, layer_type: str = "zones_2026") -> str:
     is25 = layer_type == "zones_2025"
