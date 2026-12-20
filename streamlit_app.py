@@ -641,6 +641,7 @@ if not st.session_state.auth_user:
             unsafe_allow_html=True,
         )
         st.markdown("---")
+        login_ok = False
         with st.form("gate_login_form"):
             in_user = st.text_input("Identifiant", placeholder="Votre identifiant")
             in_pwd = st.text_input("Mot de passe", type="password", placeholder="••••••••")
@@ -658,10 +659,12 @@ if not st.session_state.auth_user:
                         "role": found[0]["role"],
                         "organization": found[0].get("organization"),
                     }
-                    st.rerun()
+                    login_ok = True
                 else:
                     st.error("Identifiant incorrect, mot de passe invalide ou compte désactivé.")
         st.info("ℹ️ Les comptes des utilisateurs (Équipe et Partenaires) sont créés par l'Administrateur dans l'espace Administration.")
+    if login_ok:
+        st.rerun()
     st.stop()
 
 with st.sidebar:
@@ -711,7 +714,14 @@ with st.sidebar:
 
     if st.button("🚪 Déconnexion", use_container_width=True):
         st.session_state.auth_user = None
+        st.session_state.active_section = "dashboard"
         st.rerun()
+
+    if u.get("role") == "admin":
+        st.markdown("---")
+        if st.button("🕵️ Audit SIG", key="sb_audit_btn", use_container_width=True, type="primary"):
+            st.session_state.active_section = "audit"
+            st.rerun()
 
     st.markdown("---")
     year_filter = st.selectbox(
@@ -784,25 +794,38 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_titles = [
-    "📊 Tableau de bord",
-    "🗺️ Carte WebSIG",
-    "📁 Projets & Activités",
-    "🤝 Partenaires",
-    "📤 Exports",
+nav_items = [
+    ("dashboard", "📊 Tableau de bord"),
+    ("map", "🗺️ WebSIG"),
+    ("projects", "📁 Projets"),
+    ("partners", "🤝 Partenaires"),
+    ("exports", "📤 Exports"),
 ]
 if is_admin:
-    tab_titles.extend(["🕵️ Audit SIG", "⚙️ Administration"])
+    nav_items.extend([("audit", "🕵️ Audit SIG"), ("admin", "⚙️ Admin")])
 
-tabs = st.tabs(tab_titles)
-tab_dash, tab_map, tab_proj, tab_part, tab_exp = tabs[:5]
-tab_audit = tabs[5] if is_admin else None
-tab_admin = tabs[6] if is_admin else None
+allowed_keys = [item[0] for item in nav_items]
+if st.session_state.get("active_section") not in allowed_keys:
+    st.session_state.active_section = "dashboard"
+
+nav_cols = st.columns(len(nav_items))
+for idx_nav, (sec_key, sec_label) in enumerate(nav_items):
+    is_curr = st.session_state.active_section == sec_key
+    if nav_cols[idx_nav].button(
+        sec_label,
+        key=f"top_nav_{sec_key}",
+        use_container_width=True,
+        type="primary" if is_curr else "secondary",
+    ):
+        st.session_state.active_section = sec_key
+        st.rerun()
+
+active_section = st.session_state.active_section
 
 # ---------------------------------------------------------------------------
 # TAB 1: DASHBOARD
 # ---------------------------------------------------------------------------
-with tab_dash:
+if active_section == "dashboard":
     total_proj = len(df_proj_view)
     active_proj = int((df_proj_view["status"] == "En cours").sum()) if total_proj else 0
     closed_proj = int((df_proj_view["status"] == "Clôturé").sum()) if total_proj else 0
@@ -1021,7 +1044,7 @@ def build_site_popup_html(p: dict, layer_type: str = "zones_2026") -> str:
 # ---------------------------------------------------------------------------
 # TAB 2: WEBSIG MAP
 # ---------------------------------------------------------------------------
-with tab_map:
+if active_section == "map":
     col_ctrl, col_map = st.columns([1, 3.2])
     with col_ctrl:
         st.markdown(
@@ -1239,7 +1262,7 @@ with tab_map:
 # ---------------------------------------------------------------------------
 # TAB 3: PROJECTS & ACTIVITIES
 # ---------------------------------------------------------------------------
-with tab_proj:
+if active_section == "projects":
     if is_admin:
         st.success("🔑 **Mode Administrateur actif** : vous pouvez créer, modifier et supprimer des projets, activités et utilisateurs (onglet ⚙️ Administration).")
     elif can_edit:
@@ -1400,7 +1423,7 @@ with tab_proj:
 # ---------------------------------------------------------------------------
 # TAB 4: PARTNERS
 # ---------------------------------------------------------------------------
-with tab_part:
+if active_section == "partners":
     if not df_part.empty:
         ptype = st.selectbox("Filtrer par type de partenaire :", ["Tous", "Financier", "Technique", "Institutionnel", "OCB / Local"])
         df_pt = df_part if ptype == "Tous" else df_part[df_part["partner_type"] == ptype]
@@ -1418,7 +1441,7 @@ with tab_part:
 # ---------------------------------------------------------------------------
 # TAB 5: EXPORTS
 # ---------------------------------------------------------------------------
-with tab_exp:
+if active_section == "exports":
     st.markdown(
         """
         <div class="gs-card">
@@ -1449,8 +1472,8 @@ with tab_exp:
 # ---------------------------------------------------------------------------
 # TAB 6: AUDIT SIG (ADMIN ONLY)
 # ---------------------------------------------------------------------------
-if is_admin and tab_audit is not None:
-    with tab_audit:
+if is_admin and active_section == "audit":
+    with st.container():
         st.markdown(
             """
             <div class="gs-card">
@@ -1493,8 +1516,8 @@ if is_admin and tab_audit is not None:
 # ---------------------------------------------------------------------------
 # TAB 7: ADMINISTRATION (ADMIN ONLY)
 # ---------------------------------------------------------------------------
-if is_admin and tab_admin is not None:
-    with tab_admin:
+if is_admin and active_section == "admin":
+    with st.container():
         st.markdown(
             """
             <div class="gs-card">
