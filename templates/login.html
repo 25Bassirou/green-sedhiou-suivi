@@ -10,21 +10,37 @@
 <body class="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 flex items-center justify-center p-4">
   <div class="max-w-4xl w-full grid md:grid-cols-2 bg-white rounded-2xl shadow-2xl overflow-hidden">
     <!-- Left eco branding -->
-    <div class="bg-gradient-to-b from-emerald-800 to-emerald-950 text-white p-8 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center gap-3.5 mb-6">
-          <img src="/static/logo_green_sedhiou.jpg" alt="Logo Green Sédhiou" class="w-16 h-16 rounded-full object-cover shadow-lg border-2 border-emerald-300/60 bg-white" />
-          <div class="inline-flex items-center gap-2 bg-emerald-700/50 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase">
+    <div class="relative bg-gradient-to-br from-emerald-800 via-emerald-900 to-teal-950 text-white p-8 flex flex-col justify-between overflow-hidden">
+      <div class="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none"></div>
+      <div class="absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-400/10 blur-2xl pointer-events-none"></div>
+      <div class="relative z-10">
+        <div class="flex items-center gap-3.5 mb-7">
+          <img src="/static/logo_green_sedhiou.jpg" alt="Logo Green Sédhiou" class="w-16 h-16 rounded-full object-cover shadow-lg border-2 border-emerald-300/70 bg-white shrink-0" />
+          <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-emerald-300/25 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse"></span>
             Association Green Sédhiou
           </div>
         </div>
-        <h1 class="text-2xl font-bold leading-snug mb-3">
-          Plateforme de Suivi des Projets & WebSIG
+        <h1 class="text-2xl font-extrabold leading-snug tracking-tight text-white mb-6">
+          Plateforme de Suivi des Projets &amp; Activités de l'Association Green Sédhiou
         </h1>
+        <div class="grid grid-cols-1 gap-2.5 text-xs">
+          <div class="flex items-center gap-3 bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <span class="text-base">📊</span>
+            <span class="font-medium text-emerald-50">Pilotage &amp; indicateurs des projets (2022–2026)</span>
+          </div>
+          <div class="flex items-center gap-3 bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <span class="text-base">🗺️</span>
+            <span class="font-medium text-emerald-50">Cartographie WebSIG des zones d'intervention</span>
+          </div>
+          <div class="flex items-center gap-3 bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <span class="text-base">🌿</span>
+            <span class="font-medium text-emerald-50">Suivi des activités, partenaires et bilans</span>
+          </div>
+        </div>
       </div>
-      <div class="text-xs text-emerald-300/70 pt-6 border-t border-emerald-800/70 mt-6">
-        Association Green Sédhiou • Région de Sédhiou, Sénégal
+      <div class="relative z-10 text-xs text-emerald-200/80 pt-5 border-t border-white/15 mt-6">
+        Association Green Sédhiou • Casamance, Sénégal
       </div>
     </div>
 
