@@ -658,7 +658,7 @@ async function loadProjects() {
           <div class="text-[11px] text-slate-500 mt-0.5">
             <span class="font-mono">${p.code}</span> •
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColors[p.status] || "bg-slate-100"}">${p.status}</span>
-            • ${p.activities_count} activité(s)
+            • ${p.activities_count} activité(s) • 🔗 ${p.links_count || 0} lien(s)
           </div>
         </td>
         <td class="p-3 max-w-xs text-slate-600">${p.zones_text || p.region_scope || "—"}</td>
@@ -676,12 +676,37 @@ async function loadProjects() {
 }
 
 async function openDetailModal(pid) {
-  const res = await fetch(`/api/projects/${pid}`);
-  const { project: p, activities, partners } = await res.json();
+  const res = await fetch(`/api/projects/${pid}`, { cache: "no-store" });
+  const { project: p, activities, partners, links = [] } = await res.json();
 
   document.getElementById("detCode").textContent = `${p.code} • ${p.year} • ${p.status}`;
   document.getElementById("detTitle").textContent = p.title;
   document.getElementById("detPrintLink").href = `/export/projet/${p.id}`;
+
+  const linkBadges = {
+    Facebook: "bg-blue-100 text-blue-800 border-blue-200",
+    LinkedIn: "bg-sky-100 text-sky-900 border-sky-200",
+    "X (Twitter)": "bg-slate-200 text-slate-800 border-slate-300",
+    YouTube: "bg-red-100 text-red-800 border-red-200",
+    "Site Web / Presse": "bg-emerald-100 text-emerald-800 border-emerald-200",
+  };
+  const linkRows = links
+    .map(
+      (lnk) => `
+      <li class="flex flex-wrap justify-between items-center gap-2 bg-slate-50 px-3 py-2 rounded-lg border text-xs">
+        <div class="min-w-0 flex-1">
+          <span class="inline-block px-2 py-0.5 rounded border text-[10px] font-bold mr-1.5 ${linkBadges[lnk.platform] || "bg-slate-100 text-slate-700"}">${lnk.platform}</span>
+          <span class="font-semibold text-slate-800">${lnk.activity_label}</span>
+          ${lnk.notes ? `<span class="text-[10px] text-slate-400 ml-1">(${lnk.notes})</span>` : ""}
+          <div class="truncate mt-0.5"><a href="${lnk.url}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline font-mono text-[11px]">${lnk.url}</a></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="${lnk.url}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200">Ouvrir ↗</a>
+          ${IS_ADMIN ? `<button onclick="deleteProjectLink(${lnk.id}, ${p.id})" class="text-red-600 hover:underline font-bold">×</button>` : ""}
+        </div>
+      </li>`
+    )
+    .join("");
 
   const actRows = activities
     .map(
@@ -767,6 +792,27 @@ async function openDetailModal(pid) {
           : ""
       }
     </div>
+
+    <div>
+      <h4 class="font-bold text-slate-800 text-xs uppercase mb-2">🌐 Liens des activités partagées (${links.length})</h4>
+      <ul class="space-y-1.5">${linkRows || '<li class="text-xs text-slate-400">Aucun lien Facebook / LinkedIn / YouTube renseigné pour ce projet.</li>'}</ul>
+      ${
+        CAN_EDIT
+          ? `<form onsubmit="addProjectLink(event, ${p.id})" class="mt-2 grid grid-cols-1 sm:grid-cols-6 gap-2 bg-slate-50 p-2.5 rounded-lg border text-xs">
+              <select name="platform" class="px-2 py-1 border rounded bg-white">
+                <option value="Facebook">Facebook</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="X (Twitter)">X (Twitter)</option>
+                <option value="YouTube">YouTube</option>
+                <option value="Site Web / Presse">Site Web / Presse</option>
+              </select>
+              <input name="activity_label" required placeholder="Activité publiée..." class="sm:col-span-2 px-2 py-1 border rounded bg-white" />
+              <input name="url" type="url" required placeholder="https://www.facebook.com/... ou linkedin.com/..." class="sm:col-span-2 px-2 py-1 border rounded bg-white" />
+              <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white rounded px-2 py-1 font-semibold">+ Ajouter lien</button>
+            </form>`
+          : ""
+      }
+    </div>
   `;
   document.getElementById("modalDetail").classList.remove("hidden");
 }
@@ -811,6 +857,29 @@ async function deletePartner(partId, pid) {
   await fetch(`/api/partners/${partId}`, { method: "DELETE" });
   await openDetailModal(pid);
   loadDashboard();
+}
+
+async function addProjectLink(e, pid) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const res = await fetch(`/api/projects/${pid}/links`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.fromEntries(fd.entries())),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    alert(d.error || "Erreur lors de l'ajout du lien");
+    return;
+  }
+  await openDetailModal(pid);
+  loadProjects();
+}
+
+async function deleteProjectLink(lid, pid) {
+  await fetch(`/api/links/${lid}`, { method: "DELETE" });
+  await openDetailModal(pid);
+  loadProjects();
 }
 
 async function openProjectModal(pid = null) {

@@ -23,7 +23,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import BASE_DIR, Config
 from geo_utils import compute_heatmap_points, enrich_geojson_points, load_geojson_wgs84
 from import_vectors import sync_zone_activities_pg
-from seed_projects import ANNUAL_SUMMARIES, PROJECTS_SEED, USERS_SEED
+from seed_projects import ANNUAL_SUMMARIES, PROJECT_LINKS_SEED, PROJECTS_SEED, USERS_SEED
 
 st.set_page_config(
     page_title="Green Sédhiou — Suivi des Projets & WebSIG",
@@ -389,6 +389,14 @@ def _init_sqlite_fallback():
             contribution_fcfa REAL,
             notes TEXT
         );
+        CREATE TABLE IF NOT EXISTS project_links (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL,
+            platform TEXT NOT NULL,
+            activity_label TEXT NOT NULL,
+            url TEXT NOT NULL,
+            notes TEXT
+        );
         CREATE TABLE IF NOT EXISTS sig_zones_2026 (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             region TEXT,
@@ -474,6 +482,17 @@ def _init_sqlite_fallback():
                     "INSERT INTO project_partners (project_id, partner_name, partner_type, contribution_fcfa, notes) VALUES (?, ?, ?, ?, ?)",
                     (pid, *pt),
                 )
+    cur.execute("SELECT id, code FROM projects")
+    code_map = {r[1]: r[0] for r in cur.fetchall()}
+    for code, lnks in PROJECT_LINKS_SEED.items():
+        pid_lnk = code_map.get(code)
+        if pid_lnk:
+            for plat, lbl, url_v, note_v in lnks:
+                if not cur.execute("SELECT id FROM project_links WHERE project_id = ? AND url = ?", (pid_lnk, url_v)).fetchone():
+                    cur.execute(
+                        "INSERT INTO project_links (project_id, platform, activity_label, url, notes) VALUES (?, ?, ?, ?, ?)",
+                        (pid_lnk, plat, lbl, url_v, note_v),
+                    )
     conn.commit()
     conn.close()
 
@@ -775,6 +794,11 @@ df_ann = pd.DataFrame(ann_rows)
 df_proj = pd.DataFrame(proj_rows)
 df_act = pd.DataFrame(act_rows)
 df_part = pd.DataFrame(part_rows)
+try:
+    links_rows = run_query("SELECT * FROM project_links ORDER BY id ASC")
+except Exception:
+    links_rows = []
+df_links = pd.DataFrame(links_rows)
 
 if year_filter != "Toutes (2022–2026)":
     yr = int(year_filter)
@@ -1376,6 +1400,35 @@ if active_section == "projects":
             st.markdown(f"**Partenaires associés ({len(sub_pt)})**")
             if not sub_pt.empty:
                 st.dataframe(sub_pt[["partner_name", "partner_type", "contribution_fcfa"]], use_container_width=True, hide_index=True)
+
+        sub_links = df_links[df_links["project_id"] == pid] if not df_links.empty else pd.DataFrame()
+        st.markdown(f"**🌐 Liens des activités partagées ({len(sub_links)})**")
+        if not sub_links.empty:
+            for _, lnk in sub_links.iterrows():
+                st.markdown(f"- **{lnk['platform']}** — {lnk['activity_label']} : [{lnk['url']}]({lnk['url']})")
+        else:
+            st.caption("Aucun lien Facebook / LinkedIn / YouTube renseigné pour ce projet.")
+
+        if can_edit:
+            with st.expander("🔗 Ajouter un lien Facebook / LinkedIn / YouTube à ce projet"):
+                with st.form(f"add_lnk_{pid}"):
+                    lc1, lc2 = st.columns([1, 2])
+                    l_plat = lc1.selectbox("Plateforme", ["Facebook", "LinkedIn", "X (Twitter)", "YouTube", "Site Web / Presse"])
+                    l_lbl = lc2.text_input("Intitulé de l'activité publiée *")
+                    l_url = st.text_input("Lien URL (https://...) *")
+                    if st.form_submit_button("Enregistrer le lien"):
+                        if l_lbl.strip() and l_url.strip().startswith(("http://", "https://")):
+                            run_query(
+                                "INSERT INTO project_links (project_id, platform, activity_label, url, notes) VALUES (%s, %s, %s, %s, %s)",
+                                (pid, l_plat, l_lbl.strip(), l_url.strip(), "Saisie plateforme"),
+                                fetch=False,
+                                commit=True,
+                            )
+                            log_audit_st("AJOUT", "Lien réseau social", None, f"{l_plat} — {l_lbl.strip()}", l_url.strip())
+                            st.success("Lien ajouté !")
+                            st.rerun()
+                        else:
+                            st.error("Renseignez un intitulé et une URL valide commençant par http:// ou https://.")
 
         if can_edit:
             with st.expander("➕ Ajouter une activité à ce projet"):

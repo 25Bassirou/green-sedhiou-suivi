@@ -413,7 +413,8 @@ def api_list_projects():
     sql = f"""
         SELECT p.*,
                (SELECT COUNT(*) FROM activities a WHERE a.project_id = p.id) AS activities_count,
-               (SELECT COUNT(*) FROM project_partners pp WHERE pp.project_id = p.id) AS partners_count
+               (SELECT COUNT(*) FROM project_partners pp WHERE pp.project_id = p.id) AS partners_count,
+               (SELECT COUNT(*) FROM project_links pl WHERE pl.project_id = p.id) AS links_count
         FROM projects p
         {where_sql}
         ORDER BY p.year DESC, p.id ASC;
@@ -436,7 +437,9 @@ def api_get_project(pid: int):
         acts = [serialize_row(r) for r in cur.fetchall()]
         cur.execute("SELECT * FROM project_partners WHERE project_id = %s ORDER BY partner_type, id ASC;", (pid,))
         parts = [serialize_row(r) for r in cur.fetchall()]
-    return jsonify({"project": serialize_row(proj), "activities": acts, "partners": parts})
+        cur.execute("SELECT * FROM project_links WHERE project_id = %s ORDER BY id ASC;", (pid,))
+        links = [serialize_row(r) for r in cur.fetchall()]
+    return jsonify({"project": serialize_row(proj), "activities": acts, "partners": parts, "links": links})
 
 
 @app.route("/api/projects", methods=["POST"])
@@ -641,6 +644,42 @@ def api_delete_partner(part_id: int):
         if not deleted:
             return jsonify({"error": "Partenaire introuvable"}), 404
     log_audit("SUPPRESSION", "Partenaire", part_id, deleted["partner_name"], f"Projet #{deleted['project_id']}")
+    return jsonify({"ok": True})
+
+
+@app.route("/api/projects/<int:pid>/links", methods=["POST"])
+@roles_required(*EDIT_ROLES)
+def api_add_project_link(pid: int):
+    d = request.get_json(silent=True) or {}
+    label = (d.get("activity_label") or "").strip()
+    url = (d.get("url") or "").strip()
+    platform = (d.get("platform") or "Facebook").strip()
+    if not label or not url:
+        return jsonify({"error": "Intitulé et URL du lien requis"}), 400
+    if not url.startswith(("http://", "https://")):
+        return jsonify({"error": "L'URL doit commencer par http:// ou https://"}), 400
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute(
+            """
+            INSERT INTO project_links (project_id, platform, activity_label, url, notes)
+            VALUES (%s, %s, %s, %s, %s) RETURNING *;
+            """,
+            (pid, platform, label, url, (d.get("notes") or "").strip() or None),
+        )
+        lnk = serialize_row(cur.fetchone())
+    log_audit("AJOUT", "Lien réseau social", lnk["id"], f"{platform} — {label}", url)
+    return jsonify({"link": lnk}), 201
+
+
+@app.route("/api/links/<int:lid>", methods=["DELETE"])
+@roles_required("admin")
+def api_delete_project_link(lid: int):
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute("DELETE FROM project_links WHERE id = %s RETURNING id, platform, activity_label, url;", (lid,))
+        deleted = cur.fetchone()
+        if not deleted:
+            return jsonify({"error": "Lien introuvable"}), 404
+    log_audit("SUPPRESSION", "Lien réseau social", lid, f"{deleted['platform']} — {deleted['activity_label']}", deleted["url"])
     return jsonify({"ok": True})
 
 

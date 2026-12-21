@@ -723,6 +723,44 @@ PROJECTS_SEED = [
     },
 ]
 
+PROJECT_LINKS_SEED = {
+    "FEM_MANG2024": [
+        ("Facebook", "Identification des sites et Cartographie des surfaces à reboiser", "https://www.facebook.com/share/p/1DNXZaa22D/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Identification des sites et Cartographie des surfaces à reboiser", "https://twitter.com/green_sedhiou/status/1841030046275768425?s=19", "Rapport Annuel 2024 (p. 9)"),
+        ("YouTube", "Identification des sites et Cartographie des surfaces à reboiser (Short)", "https://youtube.com/shorts/JpUCynzInro?si=eCHuLIgQXjkLxtU7", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Campagne digitale — Femmes et Mangrove", "https://www.facebook.com/share/p/19qSJewvpQ/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("YouTube", "Campagne digitale — Vidéo de sensibilisation", "https://youtu.be/QqhIfuXjUdk?si=aHCcuDL2kmbLpe2Y", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Causeries communautaires", "https://www.facebook.com/share/p/15nKGuH1aC/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Causeries communautaires", "https://twitter.com/green_sedhiou/status/1842868349874643450?s=19", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Émissions radios", "https://www.facebook.com/share/p/1DxWJm3F11/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Émissions radios", "https://twitter.com/FossarDabo/status/1830607336173650225?s=19", "Rapport Annuel 2024 (p. 9)"),
+        ("YouTube", "Émissions radios", "https://youtu.be/T_q3IAwcoto?si=DaYVQjDK6oQVQTF8", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Forums communautaires", "https://www.facebook.com/share/p/18SHiTZ6Lu/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Forums communautaires", "https://twitter.com/green_sedhiou/status/1845918303488782829?s=19", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Restauration de la mangrove", "https://www.facebook.com/share/p/1BKdYatNcJ/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Restauration de la mangrove", "https://twitter.com/green_sedhiou/status/1847917784052781115?s=19", "Rapport Annuel 2024 (p. 9)"),
+    ],
+    "CRMG_ACFAO2024": [
+        ("Facebook", "Formations (Plaidoyer, Changement Climatique)", "https://www.facebook.com/share/p/19rwiB2sEU/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("X (Twitter)", "Formations (Plaidoyer, Changement Climatique)", "https://twitter.com/green_sedhiou/status/1834970558951195017?s=19", "Rapport Annuel 2024 (p. 9)"),
+    ],
+    "JME_BKLG2024": [
+        ("Facebook", "Célébration de la Journée Mondiale de l'Environnement (1)", "https://www.facebook.com/share/p/18HfuJa9c8/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+        ("Facebook", "Célébration de la Journée Mondiale de l'Environnement (2)", "https://www.facebook.com/share/p/1JrDo7LL31/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+    ],
+    "SEP_SVV2030": [
+        ("Facebook", "Suivi-Évaluation des surfaces reboisées", "https://www.facebook.com/share/p/19xvxzTQiS/?mibextid=qi2Omg", "Rapport Annuel 2024 (p. 9)"),
+    ],
+    "RECAP_LLA_2026": [
+        ("Facebook", "Activités terrain RECAP-LLA (Publication 1)", "https://www.facebook.com/share/p/1CNAVVKkcg/", "Rapport Mi-Parcours RECAP-LLA"),
+        ("Facebook", "Activités terrain RECAP-LLA (Publication 2)", "https://www.facebook.com/share/p/189rVQA4vF/", "Rapport Mi-Parcours RECAP-LLA"),
+        ("Facebook", "Activités terrain RECAP-LLA (Publication 3)", "https://www.facebook.com/share/p/18aRGsYvno/", "Rapport Mi-Parcours RECAP-LLA"),
+        ("LinkedIn", "Principes de l'Adaptation Pilotée Localement (GA-LLA)", "https://www.linkedin.com/posts/association-green-sedhiou-%F0%9F%87%B8%F0%9F%87%B3-s%C3%A9n%C3%A9gal-387444162_gaabrlla-gaabrlla-principes-activity-7499425462205739008-Y7G3", "Rapport Mi-Parcours RECAP-LLA"),
+        ("LinkedIn", "Quartier Vert Challenge (GA-LLA)", "https://www.linkedin.com/posts/association-green-sedhiou-%F0%9F%87%B8%F0%9F%87%B3-s%C3%A9n%C3%A9gal-387444162_gaabrlla-quartiervertchallenge-activity-7495211529521414144-0m4i", "Rapport Mi-Parcours RECAP-LLA"),
+        ("LinkedIn", "Activités Djibanar & Goudomp (GA-LLA)", "https://www.linkedin.com/posts/association-green-sedhiou-%F0%9F%87%B8%F0%9F%87%B3-s%C3%A9n%C3%A9gal-387444162_gaabrlla-djibanar-goudomp-activity-7494638696617496576-e0i4", "Rapport Mi-Parcours RECAP-LLA"),
+    ],
+}
+
 
 def seed_all():
     init_schema()
@@ -817,6 +855,27 @@ def seed_all():
                     """,
                     (project_id, *part),
                 )
+
+        # 4. Seed Social / Activity Links from official reports
+        cur.execute("SELECT id, code FROM projects;")
+        code_to_id = {r[1]: r[0] for r in cur.fetchall()}
+        for code, links in PROJECT_LINKS_SEED.items():
+            pid = code_to_id.get(code)
+            if not pid:
+                continue
+            for platform, activity_label, url, notes in links:
+                cur.execute(
+                    "SELECT id FROM project_links WHERE project_id = %s AND url = %s;",
+                    (pid, url),
+                )
+                if not cur.fetchone():
+                    cur.execute(
+                        """
+                        INSERT INTO project_links (project_id, platform, activity_label, url, notes)
+                        VALUES (%s, %s, %s, %s, %s);
+                        """,
+                        (pid, platform, activity_label, url, notes),
+                    )
 
     print(f"Seed terminé : {inserted} nouveaux projets insérés.")
 

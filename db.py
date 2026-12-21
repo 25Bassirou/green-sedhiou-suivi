@@ -105,6 +105,16 @@ CREATE TABLE IF NOT EXISTS project_partners (
     notes TEXT
 );
 
+CREATE TABLE IF NOT EXISTS project_links (
+    id SERIAL PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    platform VARCHAR(40) NOT NULL DEFAULT 'Facebook',
+    activity_label VARCHAR(255) NOT NULL,
+    url TEXT NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS annual_summaries (
     year INTEGER PRIMARY KEY,
     report_title VARCHAR(255) NOT NULL,
