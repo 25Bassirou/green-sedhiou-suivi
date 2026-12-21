@@ -1,4 +1,4 @@
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from db import db_cursor, init_schema
 
 
@@ -767,15 +767,18 @@ def seed_all():
     with db_cursor(dict_cursor=False, commit=True) as cur:
         # 1. Seed Users
         for uname, fname, pwd, role, org in USERS_SEED:
-            cur.execute("SELECT id FROM users WHERE username = %s;", (uname,))
-            if not cur.fetchone():
+            cur.execute("SELECT id, password_hash, password_plain FROM users WHERE username = %s;", (uname,))
+            existing_u = cur.fetchone()
+            if not existing_u:
                 cur.execute(
                     """
-                    INSERT INTO users (username, full_name, password_hash, role, organization)
-                    VALUES (%s, %s, %s, %s, %s);
+                    INSERT INTO users (username, full_name, password_hash, password_plain, role, organization)
+                    VALUES (%s, %s, %s, %s, %s, %s);
                     """,
-                    (uname, fname, generate_password_hash(pwd), role, org),
+                    (uname, fname, generate_password_hash(pwd), pwd, role, org),
                 )
+            elif existing_u[2] is None and check_password_hash(existing_u[1], pwd):
+                cur.execute("UPDATE users SET password_plain = %s WHERE id = %s;", (pwd, existing_u[0]))
 
         # 2. Seed Annual Summaries
         for row in ANNUAL_SUMMARIES:

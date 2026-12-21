@@ -289,6 +289,7 @@ def detect_backend() -> str:
             with conn.cursor() as cur:
                 cur.execute(
                     """
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS password_plain TEXT;
                     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
                     ALTER TABLE users ADD CONSTRAINT users_role_check
                         CHECK (role IN ('admin', 'coordinateur', 'raf', 'resp_programme', 'resp_projet', 'equipe', 'partenaire'));
@@ -321,6 +322,7 @@ def _init_sqlite_fallback():
             username TEXT UNIQUE NOT NULL,
             full_name TEXT NOT NULL,
             password_hash TEXT NOT NULL,
+            password_plain TEXT,
             role TEXT NOT NULL,
             organization TEXT,
             is_active INTEGER DEFAULT 1
@@ -433,12 +435,17 @@ def _init_sqlite_fallback():
     cols = [r[1] for r in cur.execute("PRAGMA table_info(users);").fetchall()]
     if "is_active" not in cols:
         cur.execute("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1;")
+    if "password_plain" not in cols:
+        cur.execute("ALTER TABLE users ADD COLUMN password_plain TEXT;")
     for u, fn, pwd, role, org in USERS_SEED:
-        if not cur.execute("SELECT id FROM users WHERE username = ?", (u,)).fetchone():
+        row_u = cur.execute("SELECT id, password_hash, password_plain FROM users WHERE username = ?", (u,)).fetchone()
+        if not row_u:
             cur.execute(
-                "INSERT INTO users (username, full_name, password_hash, role, organization, is_active) VALUES (?, ?, ?, ?, ?, 1)",
-                (u, fn, generate_password_hash(pwd), role, org),
+                "INSERT INTO users (username, full_name, password_hash, password_plain, role, organization, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)",
+                (u, fn, generate_password_hash(pwd), pwd, role, org),
             )
+        elif row_u[2] is None and check_password_hash(row_u[1], pwd):
+            cur.execute("UPDATE users SET password_plain = ? WHERE id = ?", (pwd, row_u[0]))
     if cur.execute("SELECT COUNT(*) FROM annual_summaries").fetchone()[0] == 0:
         cur.executemany(
             "INSERT INTO annual_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -1613,11 +1620,16 @@ if is_admin and active_section == "admin":
             """,
             unsafe_allow_html=True,
         )
-        users_list = run_query("SELECT id, username, full_name, role, organization, is_active FROM users ORDER BY id ASC")
+        users_list = run_query("SELECT id, username, full_name, role, organization, is_active, password_plain FROM users ORDER BY id ASC")
         st.subheader(f"Utilisateurs enregistrés ({len(users_list)})")
+        show_pwds = st.checkbox("👁️ Afficher les mots de passe des accès", value=False)
         df_u = pd.DataFrame(users_list)
         if not df_u.empty:
             df_u["role_libelle"] = df_u["role"].map(lambda r: ROLE_META.get(r, (r, r))[1])
+            df_u["mot_de_passe"] = df_u["password_plain"].apply(
+                lambda p: (p if show_pwds else "••••••••") if p else "À réinitialiser"
+            )
+            df_u = df_u.drop(columns=["password_plain"], errors="ignore")
         st.dataframe(df_u, use_container_width=True, hide_index=True)
 
         with st.expander("➕ Accorder un nouvel accès (créer un utilisateur)", expanded=True):
@@ -1640,8 +1652,8 @@ if is_admin and active_section == "admin":
                             st.error("Cet identifiant existe déjà.")
                         else:
                             run_query(
-                                "INSERT INTO users (username, full_name, password_hash, role, organization, is_active) VALUES (%s, %s, %s, %s, %s, %s)",
-                                (nu_user.strip(), nu_name.strip(), generate_password_hash(nu_pwd), nu_role, nu_org.strip() or "Association Green Sédhiou", 1 if backend_mode == "sqlite" else True),
+                                "INSERT INTO users (username, full_name, password_hash, password_plain, role, organization, is_active) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                                (nu_user.strip(), nu_name.strip(), generate_password_hash(nu_pwd), nu_pwd, nu_role, nu_org.strip() or "Association Green Sédhiou", 1 if backend_mode == "sqlite" else True),
                                 fetch=False,
                                 commit=True,
                             )
@@ -1679,8 +1691,8 @@ if is_admin and active_section == "admin":
                             active_val = (1 if eu_active == "Actif" else 0) if backend_mode == "sqlite" else (eu_active == "Actif")
                             if eu_pwd.strip():
                                 run_query(
-                                    "UPDATE users SET full_name = %s, organization = %s, role = %s, is_active = %s, password_hash = %s WHERE id = %s",
-                                    (eu_name.strip(), eu_org.strip() or "Association Green Sédhiou", eu_role, active_val, generate_password_hash(eu_pwd.strip()), uid_sel),
+                                    "UPDATE users SET full_name = %s, organization = %s, role = %s, is_active = %s, password_hash = %s, password_plain = %s WHERE id = %s",
+                                    (eu_name.strip(), eu_org.strip() or "Association Green Sédhiou", eu_role, active_val, generate_password_hash(eu_pwd.strip()), eu_pwd.strip(), uid_sel),
                                     fetch=False,
                                     commit=True,
                                 )

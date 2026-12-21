@@ -958,7 +958,7 @@ def api_export_csv():
 @roles_required("admin")
 def api_list_users():
     with db_cursor(dict_cursor=True) as cur:
-        cur.execute("SELECT id, username, full_name, role, organization, is_active, created_at FROM users ORDER BY id ASC;")
+        cur.execute("SELECT id, username, full_name, role, organization, is_active, created_at, password_plain FROM users ORDER BY id ASC;")
         rows = [serialize_row(r) for r in cur.fetchall()]
     return jsonify({"users": rows})
 
@@ -982,11 +982,11 @@ def api_create_user():
             return jsonify({"error": "Identifiant déjà utilisé"}), 409
         cur.execute(
             """
-            INSERT INTO users (username, full_name, password_hash, role, organization)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id, username, full_name, role, organization, is_active, created_at;
+            INSERT INTO users (username, full_name, password_hash, password_plain, role, organization)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, username, full_name, role, organization, is_active, created_at, password_plain;
             """,
-            (username, full_name, generate_password_hash(password), role, (d.get("organization") or "").strip() or "Association Green Sédhiou"),
+            (username, full_name, generate_password_hash(password), password, role, (d.get("organization") or "").strip() or "Association Green Sédhiou"),
         )
         u = serialize_row(cur.fetchone())
     log_audit("AJOUT", "Utilisateur", u["id"], f"{u['username']} ({u['role']})", u["full_name"])
@@ -1017,6 +1017,7 @@ def api_toggle_user(uid: int):
 
     new_pwd = (d.get("password") or "").strip()
     pwd_hash = generate_password_hash(new_pwd) if new_pwd else None
+    pwd_plain = new_pwd if new_pwd else None
 
     with db_cursor(dict_cursor=True, commit=True) as cur:
         cur.execute(
@@ -1026,11 +1027,12 @@ def api_toggle_user(uid: int):
                 role = COALESCE(%s, role),
                 full_name = COALESCE(%s, full_name),
                 organization = COALESCE(%s, organization),
-                password_hash = COALESCE(%s, password_hash)
+                password_hash = COALESCE(%s, password_hash),
+                password_plain = COALESCE(%s, password_plain)
             WHERE id = %s
-            RETURNING id, username, full_name, role, organization, is_active;
+            RETURNING id, username, full_name, role, organization, is_active, password_plain;
             """,
-            (d.get("is_active"), new_role, new_name, new_org, pwd_hash, uid),
+            (d.get("is_active"), new_role, new_name, new_org, pwd_hash, pwd_plain, uid),
         )
         u = cur.fetchone()
         if not u:

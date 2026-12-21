@@ -1020,6 +1020,15 @@ async function loadUsers() {
         <td class="p-2.5 font-mono font-bold">${u.username}</td>
         <td class="p-2.5">${u.full_name}</td>
         <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[11px] font-semibold">${ROLE_LABELS[u.role] || u.role}</span></td>
+        <td class="p-2.5 whitespace-nowrap">
+          ${
+            u.password_plain
+              ? `<code id="pwdMask_${u.id}" class="bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">••••••••</code>
+                 <button type="button" onclick="toggleAdminPwdCell(${u.id})" id="pwdBtn_${u.id}" class="ml-1 px-1.5 py-0.5 rounded border text-[11px] hover:bg-slate-100" title="Afficher / Masquer le mot de passe">👁️</button>
+                 <button type="button" onclick="copyAdminPwd(${u.id})" class="ml-0.5 px-1.5 py-0.5 rounded border text-[11px] hover:bg-slate-100" title="Copier le mot de passe">📋</button>`
+              : '<span class="text-slate-400 italic text-[11px]">À réinitialiser</span>'
+          }
+        </td>
         <td class="p-2.5">${u.organization || "—"}</td>
         <td class="p-2.5">${u.is_active ? '<span class="text-emerald-700 font-bold">Actif</span>' : '<span class="text-red-600">Désactivé</span>'}</td>
         <td class="p-2.5 text-right whitespace-nowrap space-x-1">
@@ -1034,6 +1043,25 @@ async function loadUsers() {
       </tr>`
     )
     .join("");
+}
+
+function toggleAdminPwdCell(uid) {
+  const u = usersCache.find((x) => x.id === uid);
+  const el = document.getElementById(`pwdMask_${uid}`);
+  const btn = document.getElementById(`pwdBtn_${uid}`);
+  if (!u || !u.password_plain || !el) return;
+  const shown = el.dataset.shown === "1";
+  el.textContent = shown ? "••••••••" : u.password_plain;
+  el.dataset.shown = shown ? "0" : "1";
+  if (btn) btn.textContent = shown ? "👁️" : "🙈";
+}
+
+function copyAdminPwd(uid) {
+  const u = usersCache.find((x) => x.id === uid);
+  if (!u || !u.password_plain) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(u.password_plain);
+  }
 }
 
 async function deleteUser(uid, username) {
