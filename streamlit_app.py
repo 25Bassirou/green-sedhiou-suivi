@@ -766,7 +766,7 @@ with st.sidebar:
         ["Toutes (2022–2026)", "2026", "2025", "2024", "2023", "2022"],
     )
     st.markdown("---")
-    db_label = "PostgreSQL / PostGIS (`green`)" if backend_mode == "postgres" else "Mode Cloud autonome (SQLite + GeoJSON)"
+    db_label = "Base de données Green Sédhiou" if backend_mode == "postgres" else "Mode Cloud autonome"
     st.caption(f"🗄️ Source : {db_label}")
 
 can_edit = st.session_state.auth_user["role"] in ("admin", "resp_projet", "equipe")
@@ -815,7 +815,7 @@ else:
 # ---------------------------------------------------------------------------
 # Hero Header
 # ---------------------------------------------------------------------------
-db_badge_text = "PostGIS Actif" if backend_mode == "postgres" else "Cloud Autonome"
+db_badge_text = "WebSIG Actif" if backend_mode == "postgres" else "Cloud Autonome"
 role_pill_text = ROLE_META.get(st.session_state.auth_user["role"], ("👁️ Lecture seule", "Lecture seule"))[0]
 
 st.markdown(
@@ -1107,7 +1107,7 @@ if active_section == "map":
             """
             <div class="gs-card">
               <div style="font-weight:800;font-size:14px;color:#064e3b;margin-bottom:6px;">🛰️ Couches SIG</div>
-              <div style="font-size:11.5px;color:#475569;">Données vectorielles reprojetées de <code>EPSG:32628</code> vers <code>WGS84</code>.</div>
+              <div style="font-size:11.5px;color:#475569;">Zones d'intervention et limites territoriales interactives.</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1139,8 +1139,8 @@ if active_section == "map":
                     az_cacrv = st.text_input("Commune / CACRV")
                     az_dept = st.text_input("Département", value="SEDHIOU")
                     az_reg = st.text_input("Région", value="SEDHIOU")
-                    az_lat = st.number_input("Latitude (WGS84) *", value=12.708000, format="%.6f")
-                    az_lon = st.number_input("Longitude (WGS84) *", value=-15.556000, format="%.6f")
+                    az_lat = st.number_input("Latitude *", value=12.708000, format="%.6f")
+                    az_lon = st.number_input("Longitude *", value=-15.556000, format="%.6f")
                     proj_opts = ["— Liaison automatique par nom —"] + [
                         f"{int(r['id'])} — [{r['year']}] {r['code']}" for r in proj_rows
                     ]

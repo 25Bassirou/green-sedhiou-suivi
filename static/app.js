@@ -46,7 +46,7 @@ function switchTab(tab) {
 
   const titles = {
     dashboard: "Tableau de bord & Indicateurs (2022–2026)",
-    map: "Carte WebSIG Interactive — PostGIS (EPSG:32628 → WGS84)",
+    map: "Carte WebSIG Interactive — Zones d'intervention",
     projects: "Portefeuille des Projets & Activités",
     partners: "Annuaire des Partenaires & Contributions",
     exports: "Exports (Excel, CSV, PDF) & Utilisateurs",
@@ -297,7 +297,7 @@ function renderCharts(byYear, benefByProj, annualRows) {
 }
 
 // ---------------------------------------------------------------------------
-// WEBSIG (LEAFLET + POSTGIS)
+// WEBSIG (LEAFLET)
 // ---------------------------------------------------------------------------
 async function initMap() {
   if (mapInstance) return;

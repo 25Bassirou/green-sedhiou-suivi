@@ -39,7 +39,7 @@
         <span>📊</span> <span>Tableau de bord</span>
       </button>
       <button onclick="switchTab('map')" data-tab="map" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
-        <span>🗺️</span> <span>Carte WebSIG (PostGIS)</span>
+        <span>🗺️</span> <span>Carte WebSIG</span>
       </button>
       <button onclick="switchTab('projects')" data-tab="projects" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-lg hover:bg-emerald-800/50 transition flex items-center gap-2.5">
         <span>📁</span> <span>Projets & Activités</span>
@@ -72,7 +72,7 @@
     <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20">
       <div>
         <h1 id="pageTitle" class="text-lg font-bold text-slate-900">Tableau de bord & Indicateurs (2022–2026)</h1>
-        <p class="text-xs text-slate-500">Base PostgreSQL / PostGIS <code class="bg-slate-100 px-1.5 py-0.5 rounded">green</code> — Données consolidées des rapports officiels</p>
+        <p class="text-xs text-slate-500">Association Green Sédhiou — Données consolidées des rapports officiels</p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <select id="globalYearFilter" onchange="onYearChange()"
@@ -121,7 +121,7 @@
                 Association Green Sédhiou • Casamance
               </span>
               <h2 class="text-xl font-extrabold tracking-tight">Observatoire des Projets, Budgets &amp; Impact Climatique</h2>
-              <p class="text-xs text-emerald-100 mt-1">Consolidation 2022–2026 connectée en direct à PostgreSQL / PostGIS</p>
+              <p class="text-xs text-emerald-100 mt-1">Consolidation 2022–2026 des projets et zones d'intervention</p>
             </div>
           </div>
           <div class="flex gap-2.5 text-xs">
@@ -197,8 +197,8 @@
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
             <div>
-              <h3 class="text-sm font-bold text-slate-800 mb-2">Couches vectorielles PostGIS</h3>
-              <p class="text-[11px] text-slate-500 mb-3">Reprojetées dynamiquement depuis EPSG:32628 vers WGS84 via PostgreSQL/PostGIS.</p>
+              <h3 class="text-sm font-bold text-slate-800 mb-2">Couches cartographiques</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Affichage interactif des zones d'intervention et limites territoriales.</p>
               <div class="space-y-2 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer font-semibold text-rose-700 bg-rose-50 px-2 py-1.5 rounded-lg border border-rose-200">
                   <input type="checkbox" checked onchange="toggleHeatmap(this.checked)" class="accent-rose-600" />
@@ -240,7 +240,7 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" onchange="toggleSigLayer('routes', this.checked)" class="accent-orange-600" />
                   <span class="w-3 h-0.5 bg-orange-500 inline-block"></span>
-                  <span>Routes Casamance (PostGIS)</span>
+                  <span>Routes Casamance</span>
                 </label>
               </div>
               {% if user.role in ('admin', 'resp_projet', 'equipe') %}
@@ -268,7 +268,7 @@
             </div>
 
             <div id="sigClickInfo" class="pt-3 border-t border-slate-200 text-xs text-slate-600">
-              Cliquez sur un site ou polygone de la carte pour afficher ses attributs PostGIS.
+              Cliquez sur un point de la carte pour afficher ses détails et activités.
             </div>
           </div>
 
@@ -282,7 +282,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-800">📋 Table attributaire des points SIG (Localités ↔ Projets &amp; Activités)</h3>
-              <p class="text-[11px] text-slate-500">Tables PostGIS <code>sig_zones_intervention_2026</code> &amp; <code>sig_zones_intervention_2025</code> — cliquez sur une ligne ou sur <b>📍 Popup</b>.</p>
+              <p class="text-[11px] text-slate-500">Localités d'intervention 2025 et 2026 — cliquez sur une ligne ou sur <b>📍 Popup</b>.</p>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
               <select id="attrLayerSelect" onchange="renderSigAttrTable()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
@@ -620,7 +620,7 @@
   <div id="modalAddZone" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-emerald-900 text-white flex justify-between items-center">
-        <h2 class="text-base font-bold">📍 Ajouter une zone d'intervention (PostGIS)</h2>
+        <h2 class="text-base font-bold">📍 Ajouter une zone d'intervention</h2>
         <button onclick="closeAddZoneModal()" class="text-emerald-200 hover:text-white text-xl font-bold">&times;</button>
       </div>
       <form id="addZoneForm" class="p-6 space-y-3 text-xs">
@@ -646,11 +646,11 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="font-semibold block mb-1">Latitude (WGS84) *</label>
+            <label class="font-semibold block mb-1">Latitude *</label>
             <input id="azLat" type="number" step="0.000001" required class="w-full px-3 py-2 border rounded-lg" placeholder="12.708000" />
           </div>
           <div>
-            <label class="font-semibold block mb-1">Longitude (WGS84) *</label>
+            <label class="font-semibold block mb-1">Longitude *</label>
             <input id="azLon" type="number" step="0.000001" required class="w-full px-3 py-2 border rounded-lg" placeholder="-15.556000" />
           </div>
         </div>
@@ -722,6 +722,6 @@
   <script>
     window.CURRENT_USER = {{ user | tojson }};
   </script>
-  <script src="/static/app.js?v=20261221_2"></script>
+  <script src="/static/app.js?v=20261221_3"></script>
 </body>
 </html>
