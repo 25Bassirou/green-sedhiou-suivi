@@ -101,7 +101,7 @@
         </button>
         {% endif %}
         <span class="px-2.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide {% if user.role == 'admin' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% elif user.role in ('resp_projet', 'equipe') %}bg-teal-100 text-teal-900 border border-teal-300{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %}">
-          {% if user.role == 'admin' %}🔑 Admin SIG{% elif user.role == 'resp_projet' %}✏️ Resp. Projet{% elif user.role == 'equipe' %}✏️ Équipe{% elif user.role == 'coordinateur' %}👁️ Coordinateur{% elif user.role == 'raf' %}👁️ Resp. Admin &amp; Fin.{% elif user.role == 'resp_programme' %}👁️ Resp. Programme{% else %}👁️ Lecture seule{% endif %}
+          {% if user.role == 'admin' %}🔑 Admin SIG{% elif user.role == 'resp_projet' %}✏️ Resp. Projet{% elif user.role == 'equipe' %}✏️ Équipe{% elif user.role == 'coordinateur' %}👁️ Coordinateur{% elif user.role == 'raf' %}👁️ Resp. Admin &amp; Fin.{% elif user.role == 'resp_programme' %}👁️ Resp. Programme{% elif user.role == 'partenaire' %}👁️ Partenaire (Lecture){% else %}👁️ Lecture seule{% endif %}
         </span>
         <button onclick="logout()"
           class="text-xs font-semibold text-slate-600 hover:text-red-700 border border-slate-300 px-2.5 py-1.5 rounded-lg transition">
@@ -424,6 +424,7 @@
             <input id="nuFullname" type="text" placeholder="Nom complet" required class="px-2.5 py-1.5 rounded border text-xs bg-white" />
             <input id="nuPassword" type="password" placeholder="Mot de passe" required class="px-2.5 py-1.5 rounded border text-xs bg-white" />
             <select id="nuRole" class="px-2.5 py-1.5 rounded border text-xs bg-white sm:col-span-2">
+              <option value="partenaire">Partenaire (Lecture seule)</option>
               <option value="coordinateur">Coordinateur (Lecture seule)</option>
               <option value="raf">Responsable Admin et financier (Lecture seule)</option>
               <option value="resp_programme">Responsable programme (Lecture seule)</option>
@@ -691,6 +692,7 @@
         <div>
           <label class="font-semibold block mb-1">Rôle &amp; Niveau d'accès *</label>
           <select id="euRole" class="w-full px-3 py-2 border rounded-lg bg-white">
+            <option value="partenaire">Partenaire (Lecture seule)</option>
             <option value="coordinateur">Coordinateur (Lecture seule)</option>
             <option value="raf">Responsable Admin et financier (Lecture seule)</option>
             <option value="resp_programme">Responsable programme (Lecture seule)</option>

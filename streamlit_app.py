@@ -425,8 +425,8 @@ def _init_sqlite_fallback():
     cols = [r[1] for r in cur.execute("PRAGMA table_info(users);").fetchall()]
     if "is_active" not in cols:
         cur.execute("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1;")
-    if cur.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
-        for u, fn, pwd, role, org in USERS_SEED:
+    for u, fn, pwd, role, org in USERS_SEED:
+        if not cur.execute("SELECT id FROM users WHERE username = ?", (u,)).fetchone():
             cur.execute(
                 "INSERT INTO users (username, full_name, password_hash, role, organization, is_active) VALUES (?, ?, ?, ?, ?, 1)",
                 (u, fn, generate_password_hash(pwd), role, org),
@@ -716,9 +716,9 @@ with st.sidebar:
         "resp_programme": ("👁️ Resp. Programme (Lecture)", "Responsable programme (Lecture seule)"),
         "resp_projet": ("✏️ Resp. Projet (Ajout)", "Responsable projet (Ajout projets & zones, sans suppression)"),
         "equipe": ("✏️ Équipe (Ajout)", "Équipe Suivi-Éval (Ajout sans suppression)"),
-        "partenaire": ("👁️ Lecture seule", "Partenaire (Lecture seule)"),
+        "partenaire": ("👁️ Partenaire (Lecture)", "Partenaire (Lecture seule)"),
     }
-    ASSIGNABLE_ROLES = ["coordinateur", "raf", "resp_programme", "resp_projet", "admin"]
+    ASSIGNABLE_ROLES = ["partenaire", "coordinateur", "raf", "resp_programme", "resp_projet", "admin"]
     st.markdown(
         f"""
         <div style="background:rgba(0,0,0,0.22);padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:12px;">
