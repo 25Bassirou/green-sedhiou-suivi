@@ -1649,6 +1649,26 @@ if is_admin and active_section == "admin":
                             st.success(f"Accès mis à jour pour `{curr_obj['username']}` ({ROLE_META.get(eu_role, (eu_role, eu_role))[1]}).")
                             st.rerun()
 
+            with st.expander("🗑️ Supprimer définitivement un accès utilisateur", expanded=False):
+                del_u_lbl = st.selectbox(
+                    "Choisir l'accès à supprimer :",
+                    [f"{usr['id']} — {usr['username']} ({ROLE_META.get(usr['role'], (usr['role'], usr['role']))[1]})" for usr in other_users],
+                    key="del_user_sel",
+                )
+                uid_del = int(del_u_lbl.split(" — ")[0])
+                del_u_obj = next(usr for usr in other_users if usr["id"] == uid_del)
+                if st.button(f"🗑️ Supprimer l'accès « {del_u_obj['username']} »", key="btn_del_user", type="secondary"):
+                    run_query("DELETE FROM users WHERE id = %s", (uid_del,), fetch=False, commit=True)
+                    log_audit_st(
+                        "SUPPRESSION",
+                        "Utilisateur",
+                        uid_del,
+                        f"{del_u_obj['username']} ({del_u_obj['role']})",
+                        del_u_obj.get("full_name"),
+                    )
+                    st.success(f"Accès `{del_u_obj['username']}` supprimé.")
+                    st.rerun()
+
         if not df_proj.empty:
             st.divider()
             st.subheader("🗑️ Supprimer un projet (Admin uniquement)")

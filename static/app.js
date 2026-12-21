@@ -957,13 +957,26 @@ async function loadUsers() {
           ${
             u.username !== USER.username
               ? `<button onclick="openEditUserModal(${u.id})" class="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">✏️ Modifier accès</button>
-                 <button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-1 rounded border text-xs hover:bg-slate-100">${u.is_active ? "Désactiver" : "Activer"}</button>`
+                 <button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-1 rounded border text-xs hover:bg-slate-100">${u.is_active ? "Désactiver" : "Activer"}</button>
+                 <button onclick="deleteUser(${u.id}, '${String(u.username).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold">🗑️ Supprimer</button>`
               : '<span class="text-slate-400">Session courante</span>'
           }
         </td>
       </tr>`
     )
     .join("");
+}
+
+async function deleteUser(uid, username) {
+  if (!confirm(`Confirmer la suppression définitive de l'accès "${username}" ?`)) return;
+  const res = await fetch(`/api/users/${uid}`, { method: "DELETE" });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    alert(d.error || "Erreur lors de la suppression de l'accès");
+    return;
+  }
+  loadUsers();
+  loadAuditLogs();
 }
 
 function openEditUserModal(uid) {

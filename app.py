@@ -1008,6 +1008,30 @@ def api_toggle_user(uid: int):
     return jsonify({"user": u_ser})
 
 
+@app.route("/api/users/<int:uid>", methods=["DELETE"])
+@roles_required("admin")
+def api_delete_user(uid: int):
+    actor = current_user() or {}
+    if uid == actor.get("id"):
+        return jsonify({"error": "Impossible de supprimer votre propre compte administrateur"}), 400
+    with db_cursor(dict_cursor=True, commit=True) as cur:
+        cur.execute(
+            "DELETE FROM users WHERE id = %s RETURNING id, username, full_name, role;",
+            (uid,),
+        )
+        deleted = cur.fetchone()
+        if not deleted:
+            return jsonify({"error": "Utilisateur introuvable"}), 404
+    log_audit(
+        "SUPPRESSION",
+        "Utilisateur",
+        uid,
+        f"{deleted['username']} ({deleted['role']})",
+        deleted.get("full_name"),
+    )
+    return jsonify({"ok": True})
+
+
 @app.route("/api/audit-logs", methods=["GET"])
 @roles_required("admin")
 def api_audit_logs():
