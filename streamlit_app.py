@@ -949,21 +949,33 @@ if active_section == "dashboard":
         unsafe_allow_html=True,
     )
 
+    def _is_sel_yr(y_str: str) -> bool:
+        return year_filter == "Toutes (2022–2026)" or str(y_str) == str(year_filter)
+
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        by_y = df_proj_view.groupby("year", as_index=False)[["budget_planned_fcfa", "budget_disbursed_fcfa"]].sum()
+        by_y = df_proj.groupby("year", as_index=False)[["budget_planned_fcfa", "budget_disbursed_fcfa"]].sum()
         by_y["annee"] = by_y["year"].astype(str)
-        fig_b = px.bar(
-            by_y,
-            x="annee",
-            y=["budget_planned_fcfa", "budget_disbursed_fcfa"],
+        fig_b = go.Figure()
+        fig_b.add_trace(
+            go.Bar(
+                x=by_y["annee"],
+                y=by_y["budget_planned_fcfa"],
+                name="Prévu",
+                marker_color=["#064e3b" if _is_sel_yr(y) else "rgba(4, 120, 87, 0.20)" for y in by_y["annee"]],
+            )
+        )
+        fig_b.add_trace(
+            go.Bar(
+                x=by_y["annee"],
+                y=by_y["budget_disbursed_fcfa"],
+                name="Décaissé",
+                marker_color=["#10b981" if _is_sel_yr(y) else "rgba(52, 211, 153, 0.20)" for y in by_y["annee"]],
+            )
+        )
+        fig_b.update_layout(
             barmode="group",
             title="Budgets projets par année (FCFA)",
-            labels={"annee": "Année", "value": "Montant (FCFA)", "variable": ""},
-            color_discrete_sequence=["#065f46", "#34d399"],
-        )
-        fig_b.for_each_trace(lambda t: t.update(name="Prévu" if "planned" in t.name else "Décaissé"))
-        fig_b.update_layout(
             height=360,
             paper_bgcolor="rgba(255,255,255,0.9)",
             plot_bgcolor="rgba(255,255,255,0)",
@@ -974,12 +986,30 @@ if active_section == "dashboard":
         st.plotly_chart(fig_b, use_container_width=True)
 
     with col_g2:
-        by_m = df_proj_view.groupby("year", as_index=False)[["mangroves_ha", "propagules_count"]].sum()
+        by_m = df_proj.groupby("year", as_index=False)[["mangroves_ha", "propagules_count"]].sum()
         by_m["annee"] = by_m["year"].astype(str)
         fig_m = make_subplots(specs=[[{"secondary_y": True}]])
-        fig_m.add_trace(go.Bar(x=by_m["annee"], y=by_m["mangroves_ha"], name="Surface (ha)", marker_color="#0f766e"), secondary_y=False)
         fig_m.add_trace(
-            go.Scatter(x=by_m["annee"], y=by_m["propagules_count"], name="Propagules", mode="lines+markers", line=dict(color="#f59e0b", width=3), marker=dict(size=8)),
+            go.Bar(
+                x=by_m["annee"],
+                y=by_m["mangroves_ha"],
+                name="Surface (ha)",
+                marker_color=["#064e3b" if _is_sel_yr(y) else "rgba(15, 118, 110, 0.20)" for y in by_m["annee"]],
+            ),
+            secondary_y=False,
+        )
+        fig_m.add_trace(
+            go.Scatter(
+                x=by_m["annee"],
+                y=by_m["propagules_count"],
+                name="Propagules",
+                mode="lines+markers",
+                line=dict(color="#f59e0b" if year_filter == "Toutes (2022–2026)" else "rgba(245, 158, 11, 0.35)", width=3),
+                marker=dict(
+                    size=[11 if _is_sel_yr(y) else 6 for y in by_m["annee"]],
+                    color=["#d97706" if _is_sel_yr(y) else "rgba(245, 158, 11, 0.28)" for y in by_m["annee"]],
+                ),
+            ),
             secondary_y=True,
         )
         fig_m.update_layout(
@@ -1029,23 +1059,29 @@ if active_section == "dashboard":
             st.info("ℹ️ Pour la période sélectionnée, les bénéficiaires sont consolidés au bilan annuel ci-contre (sans ventilation par projet dans les rapports).")
 
     with col_b2:
-        df_ba = df_ann_view.sort_values("year").copy()
+        df_ba = df_ann.sort_values("year").copy()
         df_ba["annee"] = df_ba["year"].astype(str)
         df_ba["benef_val"] = df_ba["beneficiaries_official"].fillna(0).astype(int)
         df_ba["benef_lbl"] = df_ba["benef_val"].apply(lambda v: f"{v:,}".replace(",", " "))
-        fig_ba = px.bar(
-            df_ba,
-            x="annee",
-            y="benef_val",
-            text="benef_lbl",
-            color="annee",
-            title=f"👥 Bénéficiaires ({year_filter})",
-            labels={"annee": "Année", "benef_val": "Bénéficiaires"},
-            color_discrete_sequence=["#065f46", "#047857", "#059669", "#0d9488", "#14b8a6"],
+        fig_ba = go.Figure(
+            data=[
+                go.Bar(
+                    x=df_ba["annee"],
+                    y=df_ba["benef_val"],
+                    text=df_ba["benef_lbl"],
+                    textposition="outside",
+                    cliponaxis=False,
+                    marker_color=["#064e3b" if _is_sel_yr(y) else "rgba(13, 148, 136, 0.20)" for y in df_ba["annee"]],
+                    textfont=dict(
+                        size=12,
+                        color=["#064e3b" if _is_sel_yr(y) else "rgba(15, 23, 42, 0.38)" for y in df_ba["annee"]],
+                    ),
+                )
+            ]
         )
         max_b = max(int(df_ba["benef_val"].max()), 1) if not df_ba.empty else 1
-        fig_ba.update_traces(textposition="outside", cliponaxis=False, textfont=dict(size=12, color="#064e3b"))
         fig_ba.update_layout(
+            title="👥 Bénéficiaires de chaque année (2022–2026)",
             height=380,
             showlegend=False,
             paper_bgcolor="rgba(255,255,255,0.9)",
@@ -1056,7 +1092,11 @@ if active_section == "dashboard":
         )
         st.plotly_chart(fig_ba, use_container_width=True)
         total_5y = int(df_ba["benef_val"].sum()) if not df_ba.empty else 0
-        st.caption(f"Total consolidé ({year_filter}) : {total_5y:,} bénéficiaires directs.".replace(",", " "))
+        if year_filter == "Toutes (2022–2026)":
+            st.caption(f"Total consolidé (2022–2026) : {total_5y:,} bénéficiaires directs.".replace(",", " "))
+        else:
+            sel_val = int(df_ba[df_ba["annee"] == str(year_filter)]["benef_val"].sum())
+            st.caption(f"Année {year_filter} sélectionnée : {sel_val:,} bénéficiaires directs (sur {total_5y:,} au total 2022–2026).".replace(",", " "))
 
     col_g3, col_g4 = st.columns([2, 1])
     with col_g3:

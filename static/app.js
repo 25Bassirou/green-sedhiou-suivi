@@ -199,7 +199,12 @@ async function loadDashboard() {
     )
     .join("");
 
-  renderCharts(data.by_year, data.beneficiaries_by_project || [], data.annual_summaries || [], y);
+  renderCharts(
+    data.all_years || data.by_year,
+    data.beneficiaries_by_project || [],
+    data.all_annual_summaries || data.annual_summaries || [],
+    y
+  );
 }
 
 function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
@@ -208,6 +213,7 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
   const disbursed = byYear.map((r) => Math.round(r.disbursed_fcfa));
   const ha = byYear.map((r) => r.mangroves_ha);
   const prop = byYear.map((r) => r.propagules_count);
+  const isSel = (yr) => selectedYear === "all" || String(yr) === String(selectedYear);
 
   if (budgetChart) budgetChart.destroy();
   budgetChart = new Chart(document.getElementById("chartBudgets"), {
@@ -215,8 +221,18 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
     data: {
       labels,
       datasets: [
-        { label: "Budget prévu (FCFA)", data: planned, backgroundColor: "#047857" },
-        { label: "Budget décaissé (FCFA)", data: disbursed, backgroundColor: "#34d399" },
+        {
+          label: "Budget prévu (FCFA)",
+          data: planned,
+          backgroundColor: labels.map((yr) => (isSel(yr) ? "#064e3b" : "rgba(4, 120, 87, 0.18)")),
+          borderRadius: 5,
+        },
+        {
+          label: "Budget décaissé (FCFA)",
+          data: disbursed,
+          backgroundColor: labels.map((yr) => (isSel(yr) ? "#10b981" : "rgba(52, 211, 153, 0.18)")),
+          borderRadius: 5,
+        },
       ],
     },
     options: { responsive: true, maintainAspectRatio: false },
@@ -228,8 +244,23 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
     data: {
       labels,
       datasets: [
-        { label: "Surface (ha)", data: ha, backgroundColor: "#0f766e", yAxisID: "y" },
-        { label: "Propagules", data: prop, type: "line", borderColor: "#f59e0b", backgroundColor: "#f59e0b", yAxisID: "y1" },
+        {
+          label: "Surface (ha)",
+          data: ha,
+          backgroundColor: labels.map((yr) => (isSel(yr) ? "#064e3b" : "rgba(15, 118, 110, 0.18)")),
+          borderRadius: 5,
+          yAxisID: "y",
+        },
+        {
+          label: "Propagules",
+          data: prop,
+          type: "line",
+          borderColor: selectedYear === "all" ? "#f59e0b" : "rgba(245, 158, 11, 0.35)",
+          backgroundColor: labels.map((yr) => (isSel(yr) ? "#d97706" : "rgba(245, 158, 11, 0.25)")),
+          pointRadius: labels.map((yr) => (isSel(yr) ? 6 : 3)),
+          pointBorderColor: labels.map((yr) => (isSel(yr) ? "#78350f" : "rgba(245, 158, 11, 0.25)")),
+          yAxisID: "y1",
+        },
       ],
     },
     options: {
@@ -266,11 +297,15 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
   });
 
   const sortedAnnual = [...annualRows].sort((a, b) => a.year - b.year);
+  const annualLabels = sortedAnnual.map((a) => String(a.year));
   const total5y = sortedAnnual.reduce((acc, a) => acc + (a.beneficiaries_official || 0), 0);
+  const selAnnual = sortedAnnual.find((a) => String(a.year) === String(selectedYear));
   const noteEl = document.getElementById("annualBenefTotalNote");
   if (noteEl) {
-    const scopeLbl = selectedYear === "all" ? "2022–2026" : selectedYear;
-    noteEl.textContent = `Total consolidé (${scopeLbl}) : ${fmtNum(total5y)} bénéficiaires directs.`;
+    noteEl.textContent =
+      selectedYear === "all"
+        ? `Total consolidé (2022–2026) : ${fmtNum(total5y)} bénéficiaires directs.`
+        : `Année ${selectedYear} sélectionnée : ${fmtNum(selAnnual ? selAnnual.beneficiaries_official : 0)} bénéficiaires directs (sur ${fmtNum(total5y)} au total 2022–2026).`;
   }
 
   const barValueLabelPlugin = {
@@ -279,13 +314,14 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
       const { ctx } = chart;
       ctx.save();
       ctx.font = "bold 11px 'Plus Jakarta Sans', sans-serif";
-      ctx.fillStyle = "#064e3b";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       chart.data.datasets.forEach((ds, di) => {
         const meta = chart.getDatasetMeta(di);
         meta.data.forEach((bar, i) => {
           const val = ds.data[i];
+          const lblYr = chart.data.labels[i];
+          ctx.fillStyle = isSel(lblYr) ? "#064e3b" : "rgba(15, 23, 42, 0.35)";
           if (val !== null && val !== undefined) {
             ctx.fillText(fmtNum(val), bar.x, bar.y - 4);
           }
@@ -300,12 +336,12 @@ function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
     type: "bar",
     plugins: [barValueLabelPlugin],
     data: {
-      labels: sortedAnnual.map((a) => String(a.year)),
+      labels: annualLabels,
       datasets: [
         {
           label: "Bénéficiaires directs par année",
           data: sortedAnnual.map((a) => a.beneficiaries_official || 0),
-          backgroundColor: ["#065f46", "#047857", "#059669", "#0d9488", "#14b8a6"],
+          backgroundColor: annualLabels.map((yr) => (isSel(yr) ? "#064e3b" : "rgba(13, 148, 136, 0.18)")),
           borderRadius: 6,
         },
       ],

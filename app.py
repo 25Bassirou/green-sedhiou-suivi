@@ -297,7 +297,7 @@ def api_dashboard():
         proj_agg = serialize_row(cur.fetchone())
 
         cur.execute(
-            f"""
+            """
             SELECT year,
                    COUNT(*) AS projects_count,
                    COALESCE(SUM(budget_planned_fcfa), 0) AS planned_fcfa,
@@ -305,13 +305,12 @@ def api_dashboard():
                    COALESCE(SUM(mangroves_ha), 0) AS mangroves_ha,
                    COALESCE(SUM(propagules_count), 0) AS propagules_count
             FROM projects
-            {where_sql}
             GROUP BY year
             ORDER BY year ASC;
-            """,
-            params,
+            """
         )
-        by_year = [serialize_row(r) for r in cur.fetchall()]
+        all_years = [serialize_row(r) for r in cur.fetchall()]
+        by_year = [r for r in all_years if (not year_val or r["year"] == year_val)]
 
         partner_join_where = "JOIN projects p ON p.id = pp.project_id WHERE p.year = %s" if year_val else ""
         act_join_where = "JOIN projects p ON p.id = a.project_id WHERE p.year = %s" if year_val else ""
@@ -376,6 +375,7 @@ def api_dashboard():
     return jsonify(
         {
             "annual_summaries": filtered_annual,
+            "all_annual_summaries": annual_rows,
             "project_aggregates": proj_agg,
             "official_totals": {
                 "beneficiaries": official_beneficiaries,
@@ -386,6 +386,7 @@ def api_dashboard():
                 "has_equip_tree_actions": has_equip_tree_actions,
             },
             "by_year": by_year,
+            "all_years": all_years,
             "beneficiaries_by_project": benef_by_project,
             "top_partners": top_partners,
         }
