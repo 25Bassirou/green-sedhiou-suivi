@@ -490,7 +490,7 @@ def _init_sqlite_fallback():
                     (pid, *pt),
                 )
     for p in PROJECTS_SEED:
-        if p["code"] == "SENEYA_OH_2026":
+        if p["code"] in {"SENEYA_OH_2026", "CLIMAT_ELLES_2025", "ECO_CUISSON_2025", "COMMUNITY_2025", "SENEYA_OH_2025", "RACINES_RES_2025"}:
             row_s = cur.execute("SELECT id FROM projects WHERE code = ?", (p["code"],)).fetchone()
             if row_s:
                 pid_s = row_s[0]
@@ -902,9 +902,19 @@ if active_section == "dashboard":
     exec_rate = (sum_disb / sum_plan * 100.0) if sum_plan > 0 else 0.0
     sum_ha = float(df_proj_view["mangroves_ha"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_prop = int(df_proj_view["propagules_count"].fillna(0).sum()) if not df_proj_view.empty else 0
+    sum_plants = int(df_proj_view["plants_count"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_stoves = int(df_proj_view["improved_stoves_count"].fillna(0).sum()) if not df_proj_view.empty else 0
     sum_bins = int(df_proj_view["eco_bins_count"].fillna(0).sum()) if not df_proj_view.empty else 0
     distinct_partners = int(df_part_view["partner_name"].nunique()) if not df_part_view.empty else 0
+    has_mang_act = bool((df_act_view["category"] == "Reboisement Mangrove").any()) if not df_act_view.empty else False
+    has_eq_act = bool(df_act_view["category"].isin(["Reboisement Terrestre", "Éco-cuisson / Équipements"]).any()) if not df_act_view.empty else False
+    mang_val = f"{sum_ha:.2f} ha" if sum_ha > 0 else ("Réalisé (non chiffré)" if has_mang_act else "0.00 ha")
+    mang_sub = f"{fmt_int(sum_prop)} propagules (fiches)" if sum_prop > 0 else ("Actions réalisées (quantités non chiffrées au rapport)" if has_mang_act else "0 propagule")
+    eq_sub = (
+        f"{sum_plants} plants • {sum_stoves} foyers • {sum_bins} poubelles • {len(df_act_view)} act."
+        if (sum_plants > 0 or sum_stoves > 0 or sum_bins > 0)
+        else (f"Reboisement, foyers & poubelles réalisés (non chiffré) • {len(df_act_view)} act." if has_eq_act else f"0 plant • 0 foyer • 0 poubelle • {len(df_act_view)} act.")
+    )
 
     st.markdown(
         f"""
@@ -926,13 +936,13 @@ if active_section == "dashboard":
           </div>
           <div class="gs-kpi" style="--accent:#15803d;--icon-bg:#dcfce7;">
             <div class="gs-kpi-top"><span class="gs-kpi-label">Mangroves Restaurées</span><span class="gs-kpi-icon">🌱</span></div>
-            <div class="gs-kpi-val">{sum_ha:.2f} ha</div>
-            <div class="gs-kpi-sub">{fmt_int(sum_prop)} propagules (fiches)</div>
+            <div class="gs-kpi-val">{mang_val}</div>
+            <div class="gs-kpi-sub">{mang_sub}</div>
           </div>
           <div class="gs-kpi" style="--accent:#0284c7;--icon-bg:#e0f2fe;">
             <div class="gs-kpi-top"><span class="gs-kpi-label">Équipements &amp; Partenaires</span><span class="gs-kpi-icon">🤝</span></div>
             <div class="gs-kpi-val">{distinct_partners} partenaires</div>
-            <div class="gs-kpi-sub">{sum_stoves} foyers • {sum_bins} poubelles • {len(df_act_view)} act.</div>
+            <div class="gs-kpi-sub">{eq_sub}</div>
           </div>
         </div>
         """,
@@ -941,14 +951,15 @@ if active_section == "dashboard":
 
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        by_y = df_proj.groupby("year", as_index=False)[["budget_planned_fcfa", "budget_disbursed_fcfa"]].sum()
+        by_y = df_proj_view.groupby("year", as_index=False)[["budget_planned_fcfa", "budget_disbursed_fcfa"]].sum()
+        by_y["annee"] = by_y["year"].astype(str)
         fig_b = px.bar(
             by_y,
-            x="year",
+            x="annee",
             y=["budget_planned_fcfa", "budget_disbursed_fcfa"],
             barmode="group",
             title="Budgets projets par année (FCFA)",
-            labels={"year": "Année", "value": "Montant (FCFA)", "variable": ""},
+            labels={"annee": "Année", "value": "Montant (FCFA)", "variable": ""},
             color_discrete_sequence=["#065f46", "#34d399"],
         )
         fig_b.for_each_trace(lambda t: t.update(name="Prévu" if "planned" in t.name else "Décaissé"))
@@ -957,16 +968,18 @@ if active_section == "dashboard":
             paper_bgcolor="rgba(255,255,255,0.9)",
             plot_bgcolor="rgba(255,255,255,0)",
             margin=dict(l=20, r=20, t=50, b=20),
+            xaxis_type="category",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
         st.plotly_chart(fig_b, use_container_width=True)
 
     with col_g2:
-        by_m = df_proj.groupby("year", as_index=False)[["mangroves_ha", "propagules_count"]].sum()
+        by_m = df_proj_view.groupby("year", as_index=False)[["mangroves_ha", "propagules_count"]].sum()
+        by_m["annee"] = by_m["year"].astype(str)
         fig_m = make_subplots(specs=[[{"secondary_y": True}]])
-        fig_m.add_trace(go.Bar(x=by_m["year"], y=by_m["mangroves_ha"], name="Surface (ha)", marker_color="#0f766e"), secondary_y=False)
+        fig_m.add_trace(go.Bar(x=by_m["annee"], y=by_m["mangroves_ha"], name="Surface (ha)", marker_color="#0f766e"), secondary_y=False)
         fig_m.add_trace(
-            go.Scatter(x=by_m["year"], y=by_m["propagules_count"], name="Propagules", mode="lines+markers", line=dict(color="#f59e0b", width=3), marker=dict(size=8)),
+            go.Scatter(x=by_m["annee"], y=by_m["propagules_count"], name="Propagules", mode="lines+markers", line=dict(color="#f59e0b", width=3), marker=dict(size=8)),
             secondary_y=True,
         )
         fig_m.update_layout(
@@ -975,6 +988,7 @@ if active_section == "dashboard":
             paper_bgcolor="rgba(255,255,255,0.9)",
             plot_bgcolor="rgba(255,255,255,0)",
             margin=dict(l=20, r=20, t=50, b=20),
+            xaxis_type="category",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
         fig_m.update_yaxes(title_text="Hectares", secondary_y=False)
@@ -1015,7 +1029,7 @@ if active_section == "dashboard":
             st.info("ℹ️ Pour la période sélectionnée, les bénéficiaires sont consolidés au bilan annuel ci-contre (sans ventilation par projet dans les rapports).")
 
     with col_b2:
-        df_ba = df_ann.sort_values("year").copy()
+        df_ba = df_ann_view.sort_values("year").copy()
         df_ba["annee"] = df_ba["year"].astype(str)
         df_ba["benef_val"] = df_ba["beneficiaries_official"].fillna(0).astype(int)
         df_ba["benef_lbl"] = df_ba["benef_val"].apply(lambda v: f"{v:,}".replace(",", " "))
@@ -1025,7 +1039,7 @@ if active_section == "dashboard":
             y="benef_val",
             text="benef_lbl",
             color="annee",
-            title="👥 Bénéficiaires de chaque année (2022–2026)",
+            title=f"👥 Bénéficiaires ({year_filter})",
             labels={"annee": "Année", "benef_val": "Bénéficiaires"},
             color_discrete_sequence=["#065f46", "#047857", "#059669", "#0d9488", "#14b8a6"],
         )
@@ -1042,7 +1056,7 @@ if active_section == "dashboard":
         )
         st.plotly_chart(fig_ba, use_container_width=True)
         total_5y = int(df_ba["benef_val"].sum()) if not df_ba.empty else 0
-        st.caption(f"Total consolidé 2022–2026 : {total_5y:,} bénéficiaires directs.".replace(",", " "))
+        st.caption(f"Total consolidé ({year_filter}) : {total_5y:,} bénéficiaires directs.".replace(",", " "))
 
     col_g3, col_g4 = st.columns([2, 1])
     with col_g3:

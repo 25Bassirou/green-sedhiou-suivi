@@ -374,7 +374,8 @@ PROJECTS_SEED = [
         "partners_local": "Communes de Sédhiou et Bambali",
         "source_report": "RAPPORT ANNUEL 2025.pdf",
         "activities": [
-            ("Ateliers leadership féminin & climat + restauration mangrove", "Formation / Plaidoyer", "2025", "Sédhiou & Bambali", "Sédhiou / Bambali", None, None, "ateliers", None, None, None, None, 100.0, "Inclus dans bilan consolidé 2025"),
+            ("Ateliers formation leadership féminin & changements climatiques", "Formation / Plaidoyer", "2025", "Sédhiou & Bambali", "Sédhiou / Bambali", None, None, "ateliers", None, None, None, None, 100.0, "Inclus dans bilan consolidé 2025"),
+            ("Campagnes de reboisement et restauration communautaire de la mangrove", "Reboisement Mangrove", "2025", "Sédhiou & Bambali (Bouno)", "Sédhiou / Bambali", None, None, "campagnes (volume non chiffré au rapport 2025)", None, None, None, None, 100.0, "RAPPORT ANNUEL 2025.pdf p. 5 & p. 8"),
         ],
         "partners": [
             ("Green Sédhiou (Fonds propres)", "Financier", 200000.0, "Autofinancement"),
@@ -415,7 +416,8 @@ PROJECTS_SEED = [
         "partners_local": "Communes de Marsassoum, Diendé, Djibanar, Goudomp",
         "source_report": "RAPPORT ANNUEL 2025.pdf",
         "activities": [
-            ("Enquêtes socio-économiques, SIG, VADI & labos éco-cuisson", "Éco-cuisson / Équipements", "2025", "Marsassoum, Diendé, Djibanar, Goudomp", "Multi-communes", None, None, "laboratoires & VADI", None, None, None, None, 100.0, "Promotion des foyers améliorés et restauration mangrove"),
+            ("Enquêtes socio-économiques, SIG, VADI & labos éco-cuisson (foyers améliorés)", "Éco-cuisson / Équipements", "2025", "Marsassoum, Diendé, Djibanar, Goudomp", "Multi-communes", None, None, "laboratoires & foyers améliorés (non chiffré)", None, None, None, None, 100.0, "Promotion et diffusion des foyers améliorés (RAPPORT ANNUEL 2025.pdf p. 5 & p. 8)"),
+            ("Restauration de la mangrove & cartographie des zones reboisées", "Reboisement Mangrove", "2025", "Marsassoum, Diendé, Djibanar, Goudomp", "Multi-communes", None, None, "campagnes (non chiffré au rapport 2025)", None, None, None, None, 100.0, "RAPPORT ANNUEL 2025.pdf p. 5 & p. 8"),
         ],
         "partners": [
             ("Humanity & Inclusion", "Financier", 4870000.0, "Partenaire financier principal"),
@@ -456,7 +458,8 @@ PROJECTS_SEED = [
         "partners_local": "Communes de Sansamba, Bona, Bambali, Djiredji",
         "source_report": "RAPPORT ANNUEL 2025.pdf",
         "activities": [
-            ("Recyclage de pneus usés (bancs écologiques & poubelles)", "Éco-cuisson / Équipements", "2025", "Sansamba, Bona, Bambali, Djiredji", "Multi-communes", None, None, "ateliers", None, None, None, None, 100.0, "Ateliers pratiques gestion des déchets et reboisement"),
+            ("Recyclage de pneus usés en bancs écologiques & poubelles de tri", "Éco-cuisson / Équipements", "2025", "Sansamba, Bona, Bambali, Djiredji", "Multi-communes", None, None, "bancs & poubelles (non chiffré)", None, None, None, None, 100.0, "Ateliers pratiques de gestion des déchets (RAPPORT ANNUEL 2025.pdf p. 5 & p. 8)"),
+            ("Campagnes de reboisement communautaire (Community Projet)", "Reboisement Terrestre", "2025", "Sansamba, Bona, Bambali, Djiredji", "Multi-communes", None, None, "reboisement (non chiffré)", None, None, None, None, 100.0, "RAPPORT ANNUEL 2025.pdf p. 5"),
         ],
         "partners": [
             ("Casades", "Financier", 6000000.0, "Bailleur du projet"),
@@ -499,6 +502,7 @@ PROJECTS_SEED = [
         "source_report": "RAPPORT ANNUEL 2025.pdf",
         "activities": [
             ("VADI, causeries, émissions radio & labos Santé Unique", "Sensibilisation / VADI", "2025", "Sédhiou & Djiredji", "Sédhiou / Djiredji", None, None, "VADI & labos", None, None, None, None, 100.0, "Année 1 du programme de 24 mois"),
+            ("Restauration de la mangrove & reboisement (SENEYA An 1)", "Reboisement Mangrove", "2025", "Sédhiou & Djiredji", "Sédhiou / Djiredji", None, None, "campagnes (non chiffré)", None, None, None, None, 100.0, "Berge du fleuve Sédhiou & Djiredji (RAPPORT ANNUEL 2025.pdf p. 4-6)"),
         ],
         "partners": [
             ("Solthis", "Financier", 13385204.74, "Financement Année 1"),
@@ -540,6 +544,7 @@ PROJECTS_SEED = [
         "source_report": "RAPPORT ANNUEL 2025.pdf",
         "activities": [
             ("Organisation COP Locale, camps d'adaptation & Ndadjès écologiques", "Formation / Plaidoyer", "2025", "Casamance", "Multi-régions", 15, 15, "OSC mobilisées", None, None, None, None, 100.0, "Plaidoyer climat/genre et marches pour le climat"),
+            ("Marches pour le climat & campagnes de reboisement (Racines & Résilience)", "Reboisement Terrestre", "2025", "Sédhiou, Goudomp, Ziguinchor, Kolda", "Casamance", None, None, "reboisement (non chiffré)", None, None, None, None, 100.0, "RAPPORT ANNUEL 2025.pdf p. 5 & p. 8"),
         ],
         "partners": [
             ("Ambassade des Pays-Bas", "Financier", 15318750.0, "Bailleur principal"),
@@ -800,7 +805,14 @@ def seed_all():
 
         # 3. Seed Projects + Activities + Partners
         inserted = 0
-        sync_codes = {"SENEYA_OH_2026"}
+        sync_codes = {
+            "SENEYA_OH_2026",
+            "CLIMAT_ELLES_2025",
+            "ECO_CUISSON_2025",
+            "COMMUNITY_2025",
+            "SENEYA_OH_2025",
+            "RACINES_RES_2025",
+        }
         for p in PROJECTS_SEED:
             cur.execute("SELECT id FROM projects WHERE code = %s;", (p["code"],))
             existing_proj = cur.fetchone()
@@ -836,6 +848,15 @@ def seed_all():
                             """,
                             (project_id, *act),
                         )
+                cur.execute(
+                    "DELETE FROM activities WHERE project_id = %s AND title IN (%s, %s, %s);",
+                    (
+                        project_id,
+                        "Ateliers leadership féminin & climat + restauration mangrove",
+                        "Enquêtes socio-économiques, SIG, VADI & labos éco-cuisson",
+                        "Recyclage de pneus usés (bancs écologiques & poubelles)",
+                    ),
+                )
                 for part in p["partners"]:
                     cur.execute("SELECT id FROM project_partners WHERE project_id = %s AND partner_name = %s;", (project_id, part[0]))
                     if not cur.fetchone():

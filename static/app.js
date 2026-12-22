@@ -107,7 +107,7 @@ async function loadDashboard() {
     {
       label: "Bénéficiaires directs (bilans officiels)",
       value: fmtNum(off.beneficiaries),
-      sub: "Total consolidé sans double comptage (2022–2026)",
+      sub: y === "all" ? "Total consolidé sans double comptage (2022–2026)" : `Bilan officiel consolidé — année ${y}`,
       color: "border-teal-600",
     },
     {
@@ -118,14 +118,34 @@ async function loadDashboard() {
     },
     {
       label: "Mangroves restaurées",
-      value: `${Number(agg.sum_mangroves_ha).toFixed(2)} ha`,
-      sub: `${fmtNum(agg.sum_propagules)} propagules plantées (fiches projets)`,
+      value:
+        Number(agg.sum_mangroves_ha) > 0
+          ? `${Number(agg.sum_mangroves_ha).toFixed(2)} ha`
+          : off.has_mangrove_actions
+          ? "Réalisé (non chiffré)"
+          : "0.00 ha",
+      sub:
+        Number(agg.sum_propagules) > 0
+          ? `${fmtNum(agg.sum_propagules)} propagules plantées (fiches projets)`
+          : off.has_mangrove_actions
+          ? "Restauration mangrove réalisée (volume non chiffré au rapport)"
+          : "0 propagule renseignée",
       color: "border-green-700",
     },
     {
       label: "Reboisement & Équipements verts",
-      value: `${fmtNum(agg.sum_plants)} plants`,
-      sub: `${fmtNum(agg.sum_stoves)} foyers améliorés • ${fmtNum(agg.sum_bins)} poubelles tri`,
+      value:
+        Number(agg.sum_plants) > 0
+          ? `${fmtNum(agg.sum_plants)} plants`
+          : off.has_equip_tree_actions
+          ? "Réalisé (non chiffré)"
+          : "0 plants",
+      sub:
+        Number(agg.sum_stoves) > 0 || Number(agg.sum_bins) > 0
+          ? `${fmtNum(agg.sum_stoves)} foyers améliorés • ${fmtNum(agg.sum_bins)} poubelles tri`
+          : off.has_equip_tree_actions
+          ? "Reboisement, foyers & poubelles réalisés (non chiffré au rapport)"
+          : "0 foyer • 0 poubelle",
       color: "border-cyan-600",
     },
     {
@@ -179,11 +199,11 @@ async function loadDashboard() {
     )
     .join("");
 
-  renderCharts(data.by_year, data.beneficiaries_by_project || [], data.annual_summaries || []);
+  renderCharts(data.by_year, data.beneficiaries_by_project || [], data.annual_summaries || [], y);
 }
 
-function renderCharts(byYear, benefByProj, annualRows) {
-  const labels = byYear.map((r) => r.year);
+function renderCharts(byYear, benefByProj, annualRows, selectedYear = "all") {
+  const labels = byYear.map((r) => String(r.year));
   const planned = byYear.map((r) => Math.round(r.planned_fcfa));
   const disbursed = byYear.map((r) => Math.round(r.disbursed_fcfa));
   const ha = byYear.map((r) => r.mangroves_ha);
@@ -248,7 +268,10 @@ function renderCharts(byYear, benefByProj, annualRows) {
   const sortedAnnual = [...annualRows].sort((a, b) => a.year - b.year);
   const total5y = sortedAnnual.reduce((acc, a) => acc + (a.beneficiaries_official || 0), 0);
   const noteEl = document.getElementById("annualBenefTotalNote");
-  if (noteEl) noteEl.textContent = `Total consolidé 2022–2026 : ${fmtNum(total5y)} bénéficiaires directs.`;
+  if (noteEl) {
+    const scopeLbl = selectedYear === "all" ? "2022–2026" : selectedYear;
+    noteEl.textContent = `Total consolidé (${scopeLbl}) : ${fmtNum(total5y)} bénéficiaires directs.`;
+  }
 
   const barValueLabelPlugin = {
     id: "barValueLabel",

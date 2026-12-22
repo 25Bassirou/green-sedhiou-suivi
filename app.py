@@ -297,7 +297,7 @@ def api_dashboard():
         proj_agg = serialize_row(cur.fetchone())
 
         cur.execute(
-            """
+            f"""
             SELECT year,
                    COUNT(*) AS projects_count,
                    COALESCE(SUM(budget_planned_fcfa), 0) AS planned_fcfa,
@@ -305,9 +305,11 @@ def api_dashboard():
                    COALESCE(SUM(mangroves_ha), 0) AS mangroves_ha,
                    COALESCE(SUM(propagules_count), 0) AS propagules_count
             FROM projects
+            {where_sql}
             GROUP BY year
             ORDER BY year ASC;
-            """
+            """,
+            params,
         )
         by_year = [serialize_row(r) for r in cur.fetchall()]
 
@@ -353,13 +355,18 @@ def api_dashboard():
 
         cur.execute(
             f"""
-            SELECT COUNT(*) AS total_activities
+            SELECT COUNT(*) AS total_activities,
+                   BOOL_OR(a.category = 'Reboisement Mangrove') AS has_mangrove_actions,
+                   BOOL_OR(a.category IN ('Reboisement Terrestre', 'Éco-cuisson / Équipements')) AS has_equip_tree_actions
             FROM activities a
             {act_join_where};
             """,
             params,
         )
-        act_cnt = cur.fetchone()["total_activities"]
+        act_agg = cur.fetchone()
+        act_cnt = act_agg["total_activities"]
+        has_mangrove_actions = bool(act_agg["has_mangrove_actions"])
+        has_equip_tree_actions = bool(act_agg["has_equip_tree_actions"])
 
     # Official consolidated beneficiaries across selected years (avoids 2025/2026 double-count)
     filtered_annual = [a for a in annual_rows if (not year_val or a["year"] == year_val)]
@@ -368,13 +375,15 @@ def api_dashboard():
 
     return jsonify(
         {
-            "annual_summaries": annual_rows,
+            "annual_summaries": filtered_annual,
             "project_aggregates": proj_agg,
             "official_totals": {
                 "beneficiaries": official_beneficiaries,
                 "budget_fcfa": official_budget_fcfa,
                 "distinct_partners": partner_cnt,
                 "total_activities": act_cnt,
+                "has_mangrove_actions": has_mangrove_actions,
+                "has_equip_tree_actions": has_equip_tree_actions,
             },
             "by_year": by_year,
             "beneficiaries_by_project": benef_by_project,
