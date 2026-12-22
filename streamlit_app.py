@@ -489,6 +489,24 @@ def _init_sqlite_fallback():
                     "INSERT INTO project_partners (project_id, partner_name, partner_type, contribution_fcfa, notes) VALUES (?, ?, ?, ?, ?)",
                     (pid, *pt),
                 )
+    for p in PROJECTS_SEED:
+        if p["code"] == "SENEYA_OH_2026":
+            row_s = cur.execute("SELECT id FROM projects WHERE code = ?", (p["code"],)).fetchone()
+            if row_s:
+                pid_s = row_s[0]
+                cur.execute(
+                    "UPDATE projects SET zones_text = ?, description = ?, plants_count = MAX(COALESCE(plants_count, 0), ?), eco_bins_count = MAX(COALESCE(eco_bins_count, 0), ?), partners_technical = ?, partners_local = ?, source_report = ? WHERE id = ?",
+                    (p["zones_text"], p["description"], p["plants_count"], p["eco_bins_count"], p["partners_technical"], p["partners_local"], p["source_report"], pid_s),
+                )
+                for act in p["activities"]:
+                    if not cur.execute("SELECT id FROM activities WHERE project_id = ? AND title = ?", (pid_s, act[0])).fetchone():
+                        cur.execute(
+                            "INSERT INTO activities (project_id, title, category, activity_date, locality, commune, target_value, achieved_value, unit, participants_count, execution_pct, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (pid_s, act[0], act[1], act[2], act[3], act[4], act[5], act[6], act[7], act[8], act[12], act[13]),
+                        )
+                for pt in p["partners"]:
+                    if not cur.execute("SELECT id FROM project_partners WHERE project_id = ? AND partner_name = ?", (pid_s, pt[0])).fetchone():
+                        cur.execute("INSERT INTO project_partners (project_id, partner_name, partner_type, contribution_fcfa, notes) VALUES (?, ?, ?, ?, ?)", (pid_s, *pt))
     cur.execute("SELECT id, code FROM projects")
     code_map = {r[1]: r[0] for r in cur.fetchall()}
     for code, lnks in PROJECT_LINKS_SEED.items():

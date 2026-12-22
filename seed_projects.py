@@ -557,8 +557,8 @@ PROJECTS_SEED = [
         "end_date": "2026-12-31",
         "duration_months": 12,
         "region_scope": "Région de Sédhiou & Dakar (Taskforce)",
-        "zones_text": "Sédhiou, Djiredji, Dakar (Task Force One Health)",
-        "description": "845 VADI hygiène/tri/zoonoses, 10 émissions radio interactives, Journées Internationales, restauration mangrove et déploiement de poubelles de tri.",
+        "zones_text": "Sédhiou, Goudomp, Djiredji, Bacoum, Tambana, Manconomba & Dakar (Task Force One Health)",
+        "description": "845 VADI hygiène/tri/zoonoses, 10 émissions radio interactives, Journées Internationales, restauration mangrove et déploiement de 736 poubelles & corbeilles (300 mi-parcours + 436 dotation scolaire Déc. 2026 avec l'Amicale CRD).",
         "budget_planned_fcfa": 26192453.0,
         "budget_disbursed_fcfa": 26192453.0,
         "budget_eur": None,
@@ -573,21 +573,24 @@ PROJECTS_SEED = [
         "youth_pct": None,
         "mangroves_ha": 0.0,
         "propagules_count": 0,
-        "plants_count": 0,
+        "plants_count": 150,
         "improved_stoves_count": 0,
-        "eco_bins_count": 300,
+        "eco_bins_count": 736,
         "partners_financial": "AFD (Agence Française de Développement), Sanofi",
-        "partners_technical": "Solthis",
-        "partners_local": "Collectivités territoriales (Sédhiou, Djiredji), OCB locales",
-        "source_report": "Rapport Annuel 2026 GREEN SEDHIOU.docx",
+        "partners_technical": "Solthis, Amicale du CRD de Sédhiou",
+        "partners_local": "Collectivités territoriales (Sédhiou, Goudomp, Djiredji), 21 structures scolaires actives (+ CEM Montagne Rouge & CEM 3), OCB locales",
+        "source_report": "Rapport Annuel 2026 GREEN SEDHIOU.docx + BL Amicale CRD et GREEN SEDHIOU.pdf (BLG-SENEYA-2026-12)",
         "activities": [
             ("845 Visites à Domicile Intégrées (VADI)", "Sensibilisation / VADI", "2026", "Sédhiou & Djiredji", "Sédhiou / Djiredji", 845, 845, "VADI", None, None, None, None, 100.0, "Hygiène, tri des déchets et prévention des zoonoses"),
             ("10 émissions radio interactives & Task Force Dakar", "Sensibilisation / VADI", "2026", "Sédhiou / Dakar", "Sédhiou / Dakar", 10, 10, "émissions", None, None, None, None, 100.0, "Sensibilisation de masse et plaidoyer national"),
             ("Déploiement de 300 poubelles (240L, 120L, 30L)", "Éco-cuisson / Équipements", "2026", "Stades, marché, écoles, ménages", "Sédhiou / Goudomp", 300, 300, "poubelles", None, None, None, None, 100.0, "20x 240L + 40x 120L + 240x 30L (bilan équipements 2026)"),
+            ("Dotation scolaire Déc. 2026 (BLG-SENEYA-2026-12) : 436 poubelles & corbeilles (21 écoles)", "Éco-cuisson / Équipements", "2026-12", "Sédhiou, Goudomp, Djiredji, Bacoum, Tambana, Bougbo, Boudie Samine, Manconomba, Diounkouya, Boussimbalo", "Sédhiou / Goudomp / Djiredji", 436, 436, "poubelles/corbeilles", None, None, None, None, 100.0, "14 poubelles 240L + 37 poubelles 120L + 385 corbeilles 60L — Amicale CRD × Green Sédhiou"),
+            ("Dotation scolaire Déc. 2026 : 150 plantes, 150 gabions & 20 bancs écologiques", "Reboisement Terrestre", "2026-12", "Sédhiou, Djiredji, Bacoum, Tambana, Manconomba", "Sédhiou / Djiredji", 150, 150, "plantes (+150 gabions, 20 bancs)", None, None, None, None, 100.0, "756 unités au total sur 21 structures actives (BLG-SENEYA-2026-12)"),
         ],
         "partners": [
             ("AFD & Sanofi", "Financier", 26192453.0, "Bailleurs du programme SENEYA"),
             ("Solthis", "Technique", None, "Appui technique One Health"),
+            ("Amicale du CRD de Sédhiou", "Institutionnel", None, "Co-organisation dotation scolaire Déc. 2026 (BLG-SENEYA-2026-12 : 756 unités)"),
         ],
     },
     {
@@ -797,9 +800,54 @@ def seed_all():
 
         # 3. Seed Projects + Activities + Partners
         inserted = 0
+        sync_codes = {"SENEYA_OH_2026"}
         for p in PROJECTS_SEED:
             cur.execute("SELECT id FROM projects WHERE code = %s;", (p["code"],))
-            if cur.fetchone():
+            existing_proj = cur.fetchone()
+            if existing_proj:
+                if p["code"] not in sync_codes:
+                    continue
+                project_id = existing_proj[0]
+                cur.execute(
+                    """
+                    UPDATE projects SET
+                        zones_text = %s, description = %s,
+                        plants_count = GREATEST(COALESCE(plants_count, 0), %s),
+                        eco_bins_count = GREATEST(COALESCE(eco_bins_count, 0), %s),
+                        partners_technical = %s, partners_local = %s, source_report = %s
+                    WHERE id = %s;
+                    """,
+                    (
+                        p["zones_text"], p["description"], p["plants_count"], p["eco_bins_count"],
+                        p["partners_technical"], p["partners_local"], p["source_report"], project_id,
+                    ),
+                )
+                for act in p["activities"]:
+                    cur.execute("SELECT id FROM activities WHERE project_id = %s AND title = %s;", (project_id, act[0]))
+                    if not cur.fetchone():
+                        cur.execute(
+                            """
+                            INSERT INTO activities (
+                                project_id, title, category, activity_date, locality, commune,
+                                target_value, achieved_value, unit, participants_count,
+                                women_count, men_count, youth_count, execution_pct, notes
+                            )
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                            """,
+                            (project_id, *act),
+                        )
+                for part in p["partners"]:
+                    cur.execute("SELECT id FROM project_partners WHERE project_id = %s AND partner_name = %s;", (project_id, part[0]))
+                    if not cur.fetchone():
+                        cur.execute(
+                            """
+                            INSERT INTO project_partners (
+                                project_id, partner_name, partner_type, contribution_fcfa, notes
+                            )
+                            VALUES (%s, %s, %s, %s, %s);
+                            """,
+                            (project_id, *part),
+                        )
                 continue
             cur.execute(
                 """
