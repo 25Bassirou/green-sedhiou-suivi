@@ -2,8 +2,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
 .venv/
 venv/
 *.log
 *.db
+*.sqlite
+*.sqlite3
+*.key
+*.pem
 .DS_Store

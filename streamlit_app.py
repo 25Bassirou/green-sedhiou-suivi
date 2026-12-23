@@ -23,7 +23,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import BASE_DIR, Config
 from geo_utils import compute_heatmap_points, enrich_geojson_points, load_geojson_wgs84
 from import_vectors import sync_zone_activities_pg
-from seed_projects import ANNUAL_SUMMARIES, PROJECT_LINKS_SEED, PROJECTS_SEED, USERS_SEED
+from seed_projects import ANNUAL_SUMMARIES, PROJECT_LINKS_SEED, PROJECTS_SEED, get_users_seed
 
 st.set_page_config(
     page_title="Green Sédhiou — Suivi des Projets & WebSIG",
@@ -437,7 +437,13 @@ def _init_sqlite_fallback():
         cur.execute("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1;")
     if "password_plain" not in cols:
         cur.execute("ALTER TABLE users ADD COLUMN password_plain TEXT;")
-    for u, fn, pwd, role, org in USERS_SEED:
+    for key in ("ADMIN_INITIAL_PASSWORD", "PARTENAIRE_INITIAL_PASSWORD"):
+        try:
+            if key in st.secrets and key not in os.environ:
+                os.environ[key] = str(st.secrets[key])
+        except Exception:
+            pass
+    for u, fn, pwd, role, org in get_users_seed():
         row_u = cur.execute("SELECT id, password_hash, password_plain FROM users WHERE username = ?", (u,)).fetchone()
         if not row_u:
             cur.execute(

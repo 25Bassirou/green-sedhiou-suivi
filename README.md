@@ -21,7 +21,7 @@ streamlit run streamlit_app.py
 # Ou lancer la version Flask :
 python app.py
 ```
-Par défaut, l'application se connecte à `postgresql://postgres:123@localhost:5432/green` (configurable via `DATABASE_URL` ou `st.secrets["DATABASE_URL"]`). Si PostgreSQL n'est pas joignable (ex. sur Streamlit Community Cloud sans base distante), `streamlit_app.py` bascule automatiquement sur le mode autonome (`SQLite` + couches `data/*.geojson` reprojetées en WGS84).
+Par défaut, la configuration locale se place dans `.env` (non suivi par Git, voir `.env.example`) avec `DATABASE_URL`, `SECRET_KEY` et les mots de passe initiaux (`ADMIN_INITIAL_PASSWORD`, `PARTENAIRE_INITIAL_PASSWORD`). Si PostgreSQL n'est pas joignable (ex. sur Streamlit Community Cloud sans base distante), `streamlit_app.py` bascule automatiquement sur le mode autonome (`SQLite` + couches `data/*.geojson` reprojetées en WGS84).
 
 ## Déploiement Streamlit Community Cloud
 1. Connecter le dépôt GitHub `25Bassirou/green-sedhiou-suivi` sur [share.streamlit.io](https://share.streamlit.io).

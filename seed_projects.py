@@ -1,11 +1,18 @@
+import os
 from werkzeug.security import check_password_hash, generate_password_hash
+import config  # noqa: F401 - loads local .env if present
 from db import db_cursor, init_schema
 
 
-USERS_SEED = [
-    ("admin", "Administrateur Green Sédhiou", "Green2026!", "admin", "Association Green Sédhiou"),
-    ("partenaire", "Partenaire Green Sédhiou", "Partenaire2026!", "partenaire", "Partenaire Technique & Financier"),
-]
+def get_users_seed():
+    seed = []
+    admin_pwd = (os.environ.get("ADMIN_INITIAL_PASSWORD") or "").strip()
+    if admin_pwd:
+        seed.append(("admin", "Administrateur Green Sédhiou", admin_pwd, "admin", "Association Green Sédhiou"))
+    part_pwd = (os.environ.get("PARTENAIRE_INITIAL_PASSWORD") or "").strip()
+    if part_pwd:
+        seed.append(("partenaire", "Partenaire Green Sédhiou", part_pwd, "partenaire", "Partenaire Technique & Financier"))
+    return seed
 
 ANNUAL_SUMMARIES = [
     (
@@ -773,8 +780,8 @@ PROJECT_LINKS_SEED = {
 def seed_all():
     init_schema()
     with db_cursor(dict_cursor=False, commit=True) as cur:
-        # 1. Seed Users
-        for uname, fname, pwd, role, org in USERS_SEED:
+        # 1. Seed Users (from environment / .env, never hardcoded in Git)
+        for uname, fname, pwd, role, org in get_users_seed():
             cur.execute("SELECT id, password_hash, password_plain FROM users WHERE username = %s;", (uname,))
             existing_u = cur.fetchone()
             if not existing_u:
